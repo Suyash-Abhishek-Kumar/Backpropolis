@@ -1,0 +1,28 @@
+# Local tools and installed packages
+.venv/
+node_modules/
+
+# Build and test output
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs, system and editor files
+*.log
+.DS_Store
+.vscode/
+.idea/
