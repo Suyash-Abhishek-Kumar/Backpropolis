@@ -1,8 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Boundary, LossChart } from './Charts'
-import { isSolved, PHASES, sampleIndex, Session } from './engine/xor'
+import { PHASES, Session } from './engine/session'
 import { Inspector, PhaseStory } from './Explain'
+import { layersOf } from './layers'
 import { NetworkView, type Selection } from './NetworkView'
+import { isSolved, PRESETS } from './presets'
 
 const SPEEDS = [
   { name: 'Phase by phase', every: 1500, steps: 0 },
@@ -10,31 +12,38 @@ const SPEEDS = [
   { name: 'Fast', every: 30, steps: 5 },
 ]
 
+const FIRST: Selection = { kind: 'wire', layer: 1, from: 0, to: 0 }
+
 export function App() {
+  const [presetId, setPresetId] = useState(PRESETS[0].id)
+  const preset = PRESETS.find((p) => p.id === presetId)!
   const sessionRef = useRef<Session>(null)
-  sessionRef.current ??= new Session(1)
+  sessionRef.current ??= new Session(PRESETS[0].graph(PRESETS[0].firstSeed))
   const session = sessionRef.current
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(0)
-  const [selected, setSelected] = useState<Selection>({ kind: 'outWire', hidden: 0 })
+  const [selected, setSelected] = useState<Selection>(FIRST)
   const running = playing && SPEEDS[speed].steps > 0
-  const solved = isSolved(session.current)
+  const solved = isSolved(session)
+  const layers = layersOf(session)
+  const rate = session.liveRate
+  const right = session.measured.validation?.accuracy
 
   useEffect(() => {
     if (!playing) return
     const { every, steps } = SPEEDS[speed]
     // Stop once on the step that first solves it, then let the user carry on.
-    let wasSolved = isSolved(sessionRef.current!.current)
+    let wasSolved = isSolved(sessionRef.current!)
     const timer = setInterval(() => {
       const s = sessionRef.current!
-      if (steps === 0) s.nextPhase()
-      for (let i = 0; i < steps; i++) {
-        s.nextStep()
-        if (!wasSolved && isSolved(s.current)) break
+      let alive = steps > 0 || s.nextPhase()
+      for (let i = 0; i < steps && alive; i++) {
+        alive = s.nextStep()
+        if (!wasSolved && isSolved(s)) break
       }
-      if (!wasSolved && isSolved(s.current)) setPlaying(false)
-      wasSolved = isSolved(s.current)
+      if (!alive || (!wasSolved && isSolved(s))) setPlaying(false)
+      wasSolved = isSolved(s)
       redraw()
     }, every)
     return () => clearInterval(timer)
@@ -48,9 +57,16 @@ export function App() {
   }
   const restart = (seed: number) =>
     move(() => {
-      const next = new Session(seed)
-      next.learningRate = session.learningRate
+      const next = new Session(preset.graph(seed))
+      next.change({ learningRate: rate })
       sessionRef.current = next
+    })
+  const open = (id: string) =>
+    move(() => {
+      setPresetId(id)
+      setSelected(FIRST)
+      const next = PRESETS.find((p) => p.id === id)!
+      sessionRef.current = new Session(next.graph(next.firstSeed))
     })
 
   useEffect(() => {
@@ -74,8 +90,17 @@ export function App() {
     <div className="app">
       <header>
         <h1>Backpropolis</h1>
-        <span className="dim">Prototype: teach a tiny network XOR (1 when the inputs differ, 0 when they match)</span>
-        <span className={`badge ${solved ? 'solved' : ''}`} role="status">{solved ? '✓ Solved: all four guesses are right' : 'Not solved yet'}</span>
+        <label className="task">
+          Problem
+          <select value={presetId} onChange={(e) => open(e.target.value)}>
+            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </label>
+        <span className="dim">{preset.task}</span>
+        <span className={`badge ${solved ? 'solved' : session.diverged ? 'failed' : ''}`} role="status">
+          {session.diverged ? '✕ Training blew up. Rewind and lower the learning rate'
+            : `${solved ? '✓ Solved' : 'Not solved yet'}${right != null ? `: ${Math.round(right * 100)}% of unseen points right` : solved ? ': all four guesses are right' : ''}`}
+        </span>
       </header>
 
       <main>
@@ -88,7 +113,7 @@ export function App() {
               </li>
             ))}
           </ol>
-          <NetworkView session={session} running={running} selected={selected} onSelect={setSelected} />
+          <NetworkView session={session} layers={layers} running={running} selected={selected} onSelect={setSelected} />
         </div>
 
       <div className="controls">
@@ -104,26 +129,26 @@ export function App() {
         </label>
         <label className="grow">
           <span>Step {session.step}</span>
-          <input type="range" aria-label="Rewind to step" min={0} max={Math.max(1, session.history.length - 1)} value={session.step}
+          <input type="range" aria-label="Rewind to step" min={0} max={Math.max(1, session.reached)} value={session.step}
             onChange={(e) => move(() => session.goTo(Number(e.target.value)))} />
         </label>
         <label>
-          Learning rate <output>{session.learningRate.toFixed(2)}</output>
-          <input type="range" min={0.05} max={2} step={0.05} value={session.learningRate}
-            onChange={(e) => { session.learningRate = Number(e.target.value); redraw() }} />
+          Learning rate <output>{rate.toFixed(preset.rate.step < 0.01 ? 3 : 2)}</output>
+          <input type="range" {...preset.rate} value={rate}
+            onChange={(e) => { session.change({ learningRate: Number(e.target.value) }); redraw() }} />
         </label>
-        <button onClick={() => restart(session.seed)}>Restart</button>
-        <button onClick={() => restart(session.seed + 1)}>New random start</button>
+        <button onClick={() => restart(session.graph.seed)}>Restart</button>
+        <button onClick={() => restart(session.graph.seed + 1)}>New random start</button>
       </div>
 
       <div className="results">
-        <LossChart losses={session.losses} step={session.phase === 4 ? session.step + 1 : session.step} />
-        <Boundary params={session.current} active={running ? null : sampleIndex(session.seed, session.step)} />
+        <LossChart measurements={session.measurements} now={session.measured} />
+        <Boundary session={session} labelled={!!preset.labelled} running={running} />
       </div>
         </div>
         <aside>
-          <PhaseStory session={session} running={running} />
-          <Inspector session={session} selected={selected} running={running} />
+          <PhaseStory session={session} layers={layers} running={running} />
+          <Inspector session={session} layers={layers} selected={selected} running={running} />
         </aside>
       </main>
       <footer className="dim small">Space: play or pause. → next phase. ← back. Shift + →: next step. Blue is negative, orange is positive, thicker is larger.</footer>

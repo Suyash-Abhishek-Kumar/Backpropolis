@@ -1,6 +1,6 @@
 # Backpropolis: design document
 
-Status: draft for review. Milestone 0, the XOR prototype, is built in `web/`; everything else is still to come. "Backpropolis" is a working title; the project folder is `NeuralNets`.
+Status: draft for review. Milestones 0 (prototype) and 1 (training engine) are built in `web/`; everything else is still to come. "Backpropolis" is a working title; the project folder is `NeuralNets`.
 
 **Contents**
 
@@ -248,9 +248,9 @@ flowchart LR
     S1 -- replay 7 steps --> T[Step 117]
 ```
 
-This works only if replay gives exactly the same result. So the engine uses seeded random numbers, and each snapshot holds the weights, optimizer state, random state, data position and settings. Settings changed between snapshots are logged and replayed too.
+This works only if replay gives exactly the same result. So each step's batch and dropout pattern depend only on the seed and the step number, and a snapshot only needs the weights and optimizer state. Setting changes are logged and replayed too. Changing a setting after rewinding drops the steps that came after it.
 
-Estimated memory for a 784-64-10 MNIST network: 50,890 parameters at 4 bytes each, tripled by Adam's own state, is about 0.6 MB per snapshot. A hundred snapshots is about 61 MB. Older ones get thinned out.
+Estimated memory for a 784-64-10 MNIST network: 50,890 parameters at 8 bytes each, tripled by Adam's own state, is about 1.2 MB per snapshot. Snapshots share a 64 MB budget, about 52 of them at that size. When it is full, older ones are thinned out first, so going back a little stays quick and going back far replays more.
 
 ## 7. The questbook
 
@@ -586,7 +586,7 @@ classDiagram
     Engine <|.. LocalEngine
 ```
 
-Training runs in a background worker so the page stays responsive. Engines send summaries, such as histograms and averages. Full tensors are sent only for what the user is looking at.
+Training will run in a background worker so the page stays responsive. Until the editor exists, the page's networks are small enough to train without one. Engines send summaries, such as histograms and averages. Full tensors are sent only for what the user is looking at.
 
 ### Folders
 
@@ -601,6 +601,8 @@ NeuralNets/
     src/editor/       canvas, palette, inspector
     src/viz/          charts, decision boundary, wire animation
     src/quests/       quest files, map, unlocking, checker
+  web/public/data/    MNIST subset
+  scripts/            make the MNIST subset and the PyTorch answers
   app/                Python server and PyTorch engine (milestone 6)
   shared/fixtures/    test cases both engines must pass
 ```
@@ -631,7 +633,7 @@ flowchart TB
     G -- no --> R[Rethink the visuals<br/>before going on]
     R --> M0
     G -- yes --> M1["1. Engine<br/>8 blocks, tested gradients, rewind"]
-    M1 --> M2["2. Editor<br/>drag, connect, shape checks, save"]
+    M1 --> M2["2. Editor<br/>drag, connect, shape checks, save,<br/>training in a worker"]
     M2 --> M3["3. Live view<br/>probes, curves, opening blocks up"]
     M3 --> M4["4. Questbook and export<br/>quest map, 15 main quests, PyTorch code"]
     M4 --> V1(["V1: public web release"])
