@@ -10,10 +10,24 @@ export type Check =
   /** Training loss, compared with the loss before the first step. */
   | { kind: 'loss-fell-to'; fraction: number }
   | { kind: 'unseen-accuracy'; atLeast: number }
+  /** The latest steps, all of them, so a lucky moment while jumping around doesn't pass. */
+  | { kind: 'unseen-accuracy-holds'; atLeast: number; steps: number }
+  // On the one-neuron bench:
+  | { kind: 'accuracy'; atLeast: number }
+  | { kind: 'loss-near-lowest'; within: number }
+  /** Beyond the best value, where the loss climbs again. */
+  | { kind: 'loss-past-lowest'; by: number }
+  | { kind: 'knobs-lowered-loss'; count: number }
+  | { kind: 'stepped-below'; loss: number }
   | { kind: 'phases-visited'; count: number }
   | { kind: 'went-back' }
 
-export type Goal = { text: string; check: Check }
+export type Goal = {
+  text: string
+  check: Check
+  /** What reaching it showed. Appears under the goal once it is met. */
+  showed?: string
+}
 
 /** What the student has done so far, in whichever screen the quest uses. */
 export type Evidence = {
@@ -23,6 +37,14 @@ export type Evidence = {
   measurements?: readonly Measurement[]
   phases?: ReadonlySet<number>
   wentBack?: boolean
+  accuracy?: number
+  lossAboveLowest?: number
+  /** The same, but only when the knob is beyond its best value. */
+  lossPastLowest?: number
+  /** How many different knobs have lowered the loss, moved by hand. */
+  knobsLowered?: number
+  /** The loss after a step along the gradients. */
+  lossAfterStep?: number
 }
 
 export function isMet(check: Check, e: Evidence): boolean {
@@ -41,6 +63,21 @@ export function isMet(check: Check, e: Evidence): boolean {
     }
     case 'unseen-accuracy':
       return !!e.measurements?.some((m) => m.step > 0 && (m.validation?.accuracy ?? 0) >= check.atLeast)
+    case 'unseen-accuracy-holds': {
+      const list = e.measurements ?? []
+      const slip = list.findLastIndex((m) => m.step === 0 || !((m.validation?.accuracy ?? 0) >= check.atLeast))
+      return slip + 1 < list.length && list.at(-1)!.step - list[slip + 1].step >= check.steps
+    }
+    case 'accuracy':
+      return (e.accuracy ?? 0) >= check.atLeast
+    case 'loss-near-lowest':
+      return (e.lossAboveLowest ?? Infinity) <= check.within
+    case 'loss-past-lowest':
+      return (e.lossPastLowest ?? 0) >= check.by
+    case 'knobs-lowered-loss':
+      return (e.knobsLowered ?? 0) >= check.count
+    case 'stepped-below':
+      return (e.lossAfterStep ?? Infinity) < check.loss
     case 'phases-visited':
       return (e.phases?.size ?? 0) >= check.count
     case 'went-back':

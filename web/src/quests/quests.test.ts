@@ -4,6 +4,7 @@ import { Session } from '../engine/session'
 import { addBlock, connect } from '../graph/edit'
 import type { Graph } from '../graph/types'
 import { isMet, updateMet, type Evidence } from './check'
+import { Bench, stepped, type Knobs } from './bench'
 import { LINES, placeOf } from './layout'
 import { fromProgressFile, toProgressFile } from './progress'
 import { CHAPTERS, pathTo, questById, QUESTS, statusOf } from './quests'
@@ -56,7 +57,8 @@ describe('the quest map', () => {
     expect(status([], 'press-play')).toBe('locked')
     expect(status(['first-wire'], 'press-play')).toBe('available')
     expect(status(['first-wire'], 'first-wire')).toBe('complete')
-    expect(status(['first-wire', 'press-play', 'step-and-rewind'], 'weighted-sum')).toBe('coming')
+    const built = QUESTS.filter((q) => q.play).map((q) => q.id)
+    expect(status(built, 'straight-line')).toBe('coming')
   })
 })
 
@@ -101,6 +103,77 @@ describe('Step and rewind', () => {
   })
 })
 
+describe('chapter 1, on one neuron', () => {
+  const bench = new Bench()
+  const start = (id: string) => (questById(id)!.play as { start: Knobs }).start
+  const goal = (id: string, i: number, e: Evidence) => isMet(questById(id)!.play!.goals[i].check, e)
+
+  it('has gradients that match small nudges', () => {
+    const at: Knobs = [-0.7, 1.3, 0.4]
+    bench.read(at).gradient.forEach((g, i) => {
+      const moved = (by: number) => bench.read(at.map((k, j) => (j === i ? k + by : k)) as unknown as Knobs).loss
+      expect((moved(1e-5) - moved(-1e-5)) / 2e-5).toBeCloseTo(g, 6)
+    })
+  })
+
+  it('Weighted sum needs the bias as well as the weights', () => {
+    const [w1, w2, bias] = start('weighted-sum')
+    const solves = (k: Knobs) => goal('weighted-sum', 0, { accuracy: bench.read(k).accuracy })
+    expect(solves([2, -2, bias])).toBe(false)
+    expect(solves([w1, w2, 0])).toBe(false)
+    expect(solves([2, -2, 0])).toBe(true)
+  })
+
+  it('How wrong? climbs again on the right, and its bottom inside the slider and the hint', () => {
+    const from = start('how-wrong')
+    const curve = bench.valley(from, 0, 6)
+    const lowest = curve.reduce((a, b) => (b.loss < a.loss ? b : a))
+    const near = curve.filter((c) => goal('how-wrong', 0, { lossAboveLowest: c.loss - lowest.loss }))
+    expect(lowest.at).toBeGreaterThan(1)
+    expect(lowest.at).toBeLessThan(3)
+    expect(near.length).toBeGreaterThanOrEqual(3)
+    expect(near.length).toBeLessThanOrEqual(12)
+    const first = bench.read(from).loss
+    expect(goal('how-wrong', 0, { lossAboveLowest: first - lowest.loss })).toBe(false)
+    expect(goal('how-wrong', 1, { lossPastLowest: curve.at(-1)!.loss - lowest.loss })).toBe(true)
+    // The explanation says so.
+    expect(bench.read([1, from[1], from[2]]).accuracy).toBe(1)
+  })
+
+  it('Downhill: following the signs works, and the button gets there', () => {
+    let knobs = start('downhill')
+    for (const i of [2, 0, 1]) {
+      const { gradient, loss } = bench.read(knobs)
+      knobs = knobs.map((k, j) => (j === i ? k - 0.5 * Math.sign(gradient[i]) : k)) as unknown as Knobs
+      expect(bench.read(knobs).loss).toBeLessThan(loss)
+    }
+    let presses = 0
+    while (!goal('downhill', 1, { lossAfterStep: bench.read(knobs).loss }) && presses < 100) {
+      knobs = stepped(knobs, bench.read(knobs).gradient, 1)
+      presses++
+    }
+    // One press to try it, then "Repeat 10 times" once.
+    expect(presses).toBeLessThanOrEqual(11)
+  })
+})
+
+describe('Too much energy', () => {
+  const passes = (seed: number, learningRate?: number) => {
+    const graph = { ...editorQuest('too-much-energy').graph(), seed }
+    graph.blocks = graph.blocks.map((b) => (b.type === 'optimizer' && learningRate ? { ...b, settings: { ...b.settings, learningRate } } : b))
+    const s = new Session(graph)
+    for (let i = 0; i < 600; i++) {
+      if (allMet('too-much-energy', { measurements: s.measurements })) return true
+      if (!s.nextStep()) return false
+    }
+    return false
+  }
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('fails as given and passes with a lower rate, seed %i', (seed) => {
+    expect(passes(seed)).toBe(false)
+    expect(passes(seed, 0.1)).toBe(true)
+  })
+})
+
 describe('progress', () => {
   it('keeps goals that were met before', () => {
     const { goals } = questById('step-and-rewind')!.play!
@@ -117,4 +190,19 @@ describe('progress', () => {
     expect(() => fromProgressFile('{"blocks":[],"wires":[]}')).toThrow('not saved progress')
     expect(() => fromProgressFile('{"kind":"backpropolis-progress","version":99,"completed":[]}')).toThrow('newer version')
   })
+})
+
+it('shows a map that matches the accuracy beside it, even while training blows up', () => {
+  const s = new Session(editorQuest('too-much-energy').graph())
+  const { mean, spread, validation } = s.data
+  const raw = validation.x.map((v, i) => v * spread[i % mean.length] + mean[i % mean.length])
+  const seen: number[] = []
+  while (s.step < 100 && s.nextStep()) {
+    const right = s.predict(raw).reduce((n, guess, i) => n + Number((guess > 0.5) === (validation.y[i] > 0.5)), 0)
+    expect(s.measured.step).toBe(s.step)
+    expect(s.measured.validation!.accuracy).toBeCloseTo(right / validation.count)
+    seen.push(right / validation.count)
+  }
+  // It really does flip between good and bad guesses.
+  expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.5)
 })

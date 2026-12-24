@@ -6,7 +6,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 
 **Status: early prototype.** There are three screens so far:
 
-- **Questbook:** a map of 19 quests that teach neural networks step by step. The first three can be played.
+- **Questbook:** a map of 19 quests that teach neural networks step by step. The first seven can be played.
 - **Sandbox:** build a network by dragging blocks onto a canvas and wiring them up, then train it and watch it learn.
 - **Watch it learn:** build a small network neuron by neuron, then step through its training, phase by phase, with every number visible.
 
@@ -16,6 +16,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 
 - The map shows every quest from the start. Finishing one unlocks the next, and dashed ones are optional.
 - Chapter 0 can be played: wire up some data, train a network, then stop inside a single training step.
+- Chapter 1 can be played: set one neuron by hand, watch the loss, walk downhill, then fix a network whose learning rate is too high.
 - Quests check results, so any solution that works counts. Hints come in three stages.
 - Progress is kept in the browser, and you can save it to a file and open it elsewhere.
 
@@ -78,7 +79,7 @@ Then open the address it prints, usually http://localhost:5173.
 |---|---|
 | `npm run dev` | Runs the site locally |
 | `npm test` | Checks the maths against PyTorch's answers, plus training and rewind |
-| `npm run test:browser` | Plays chapter 0 in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
+| `npm run test:browser` | Plays chapters 0 and 1 in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
 | `npm run build` | Checks types and builds the site into `web/dist` |
 
 To keep Node.js inside the project folder instead of installing it system-wide, see [Development environment](docs/DESIGN.md#development-environment).
@@ -89,7 +90,7 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] Training engine for any network built from the first eight blocks
 - [x] Drag-and-drop editor, with training in the background
 - [ ] Live view of any wire or block (started: probes and looking inside blocks)
-- [ ] Questbook (started: the map and chapter 0): tutorials and broken networks to fix, plus PyTorch code export
+- [ ] Questbook (started: the map and chapters 0 and 1): tutorials and broken networks to fix, plus PyTorch code export
 - [ ] First public web release
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
 

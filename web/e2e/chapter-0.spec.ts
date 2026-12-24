@@ -62,7 +62,7 @@ test('chapter 0 can be played from start to finish', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to the questbook' }).click()
   await page.reload()
   await expect(page.getByText('3 of 15 main quests done')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Weighted sum.*Not built yet/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Weighted sum.*Ready to play/ })).toBeVisible()
   await page.getByRole('button', { name: /^Read the digits/ }).hover()
   await shot('7-questbook-after')
   expect(errors).toEqual([])

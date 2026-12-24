@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Guided, type Moment } from '../Guided'
 import { QuestEditor } from '../editor/Sandbox'
 import { createEditorStore, sandboxStore } from '../editor/store'
+import { OneNeuron } from './OneNeuron'
 import { updateMet, type Evidence } from './check'
 import { useProgress } from './progress'
 import { questById, statusOf, type Play, type Quest } from './quests'
@@ -40,6 +41,9 @@ function Playing({ quest, play, startOver }: { quest: Quest; play: Play; startOv
       <button onClick={startOver}>Start over</button>
     </>
   )
+  if (play.where === 'bench') {
+    return <OneNeuron play={play} report={report} bar={bar} passed={passed} card={<QuestCard play={play} met={met} passed={passed} />} />
+  }
   return play.where === 'editor'
     ? <InEditor play={play} met={met} passed={passed} report={report} bar={bar} />
     : <InStepThrough play={play} met={met} passed={passed} report={report} bar={bar} />
@@ -97,7 +101,10 @@ function QuestCard({ play, met, passed, children }: {
         {play.goals.map((g, i) => (
           <li key={g.text} className={met[i] ? 'met' : ''}>
             <span className="tick" aria-hidden>{met[i] ? '✓' : ''}</span>
-            <span>{g.text}{met[i] && <span className="sr-only"> (done)</span>}</span>
+            <span>
+              {g.text}{met[i] && <span className="sr-only"> (done)</span>}
+              {met[i] && g.showed && <span className="showed">{g.showed}</span>}
+            </span>
           </li>
         ))}
       </ul>

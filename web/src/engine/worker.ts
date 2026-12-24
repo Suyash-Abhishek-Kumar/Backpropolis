@@ -9,18 +9,25 @@ let run = 0
 let speed: Speed | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let lastView = 0
+/** How long the last picture took, in milliseconds. */
+let viewCost = 0
 let mnist: Promise<Mnist> | null = null
 let inspecting: string | null = null
 
 const send = (message: FromWorker) => postMessage(message)
 
-/** Sends the state. The picture is costly, so it is refreshed at most 10 times a second while playing. */
+/**
+ * Sends the state. A quick picture goes with every report, so it always matches the numbers beside it.
+ * A slow one is refreshed at most 10 times a second while playing.
+ */
 function report(force = false) {
   if (!trainer) return
   const now = performance.now()
-  const withView = force || !speed || now - lastView > 100
+  const withView = force || !speed || viewCost < 4 || now - lastView > 100
   if (withView) lastView = now
-  send({ type: 'status', run, status: trainer.status(speed !== null, withView) })
+  const status = trainer.status(speed !== null, withView)
+  if (withView) viewCost = performance.now() - now
+  send({ type: 'status', run, status })
 }
 
 function stop() {

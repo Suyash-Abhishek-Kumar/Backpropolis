@@ -163,7 +163,7 @@ function Editor({ quest }: { quest?: QuestMode }) {
           </section>
         )}
       </div>
-      {showTraining && <TrainPanel training={training} graph={graph} validation={validation} />}
+      {showTraining && <TrainPanel training={training} graph={graph} validation={validation} advice={!quest} />}
     </div>
   )
 }

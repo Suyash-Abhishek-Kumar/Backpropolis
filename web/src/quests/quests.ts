@@ -3,6 +3,7 @@
 import { chain } from '../graph/build'
 import type { BlockType, Graph } from '../graph/types'
 import { layOut } from '../editor/starters'
+import type { Knobs } from './bench'
 import type { Goal } from './check'
 
 export type QuestType = 'tutorial' | 'concept' | 'challenge' | 'boss'
@@ -42,7 +43,10 @@ export type Play = {
     }
   /** The step-through page, which can stop inside a single step. */
   | { where: 'step-through' }
+  /** One neuron with knobs to turn. The mode decides which controls it has. */
+  | { where: 'bench'; mode: 'aim' | 'valley' | 'downhill'; start: Knobs }
 )
+export type BenchPlay = Extract<Play, { where: 'bench' }>
 
 export const CHAPTERS = [
   { title: 'Boot up', about: 'Using the tool' },
@@ -149,18 +153,117 @@ export const QUESTS: Quest[] = [
   {
     id: 'weighted-sum', chapter: 1, type: 'concept', title: 'Weighted sum', requires: ['step-and-rewind'],
     summary: 'Set the weights by hand to separate two groups.',
+    play: {
+      where: 'bench', mode: 'aim', start: [-1, 1, 3],
+      story: [
+        'This is a single neuron. It multiplies each input by a weight, adds the results together, and adds one more number, the bias.',
+        'If the total is above 0 it guesses class 1, otherwise class 0. Right now it guesses class 1 almost everywhere, so half its answers are wrong.',
+        'What does each of its three knobs do? Find out by making it separate the two groups.',
+      ],
+      goals: [
+        { text: 'Get 95% of the examples right', check: { kind: 'accuracy', atLeast: 0.95 } },
+      ],
+      hints: [
+        'The dark line between the two colours is where the total is exactly 0. You need that line to run between the groups. If you can hardly see it, the bias is pushing it away.',
+        'x1 is how far right a point is, and x2 is how far up. A positive weight pushes points with a large input towards class 1.',
+        'Class 1 is on the right and lower down. So make weight 1 positive and weight 2 negative, then bring the bias close to 0 to slide the line between the groups.',
+      ],
+      explanation: [
+        'The weights turn the line, and the bias slides it. Without a bias, the line would always have to pass through the point (0, 0).',
+        'A neuron can only ever draw one straight line. Larger weights make it surer of its guesses, so the colours change more sharply.',
+      ],
+    },
   },
   {
     id: 'how-wrong', chapter: 1, type: 'concept', title: 'How wrong?', requires: ['weighted-sum'],
     summary: 'Change a weight and watch the loss respond.',
+    play: {
+      where: 'bench', mode: 'valley', start: [-1, -2, 1],
+      story: [
+        'Counting right answers is a blunt way to measure. The loss is finer: it also counts how sure the neuron was, and being sure and wrong costs the most.',
+        'Is a bigger weight always better, or is there a best value? Only weight 1 can move here, and every value you try leaves a dot.',
+      ],
+      goals: [
+        {
+          text: 'Find the weight with the lowest loss, and let go there', check: { kind: 'loss-near-lowest', within: 0.004 },
+          showed: 'This is the best value for this weight, as long as the other two stay put.',
+        },
+        {
+          text: 'Keep raising the weight until the loss has clearly climbed again', check: { kind: 'loss-past-lowest', by: 0.05 },
+          showed: 'So bigger is not always better. Past the best value, the line tilts too far.',
+        },
+      ],
+      hints: [
+        'Drag weight 1 slowly to the right and watch the loss under the picture.',
+        'The dots draw a shape. The lowest dot is the best value for this weight.',
+        'The bottom is somewhere between 1 and 3. Let go there, then drag on towards 6.',
+      ],
+      explanation: [
+        'The loss forms a valley, with one best value at the bottom. Look at weight 1 = 1: every example is right there, yet the loss is lower near 2, because the neuron is surer of most of its answers.',
+        'Here you could try every value. A real network has thousands of weights or more, so it needs a way to know which direction is down without looking everywhere.',
+      ],
+    },
   },
   {
     id: 'downhill', chapter: 1, type: 'concept', title: 'Downhill', requires: ['how-wrong'],
     summary: 'Use the gradient to choose which way to move.',
+    play: {
+      where: 'bench', mode: 'downhill', start: [-2, 2, 1],
+      story: [
+        'The gradient of a knob says how the loss would change if you turned that knob up a little. Positive means the loss would rise. Negative means it would fall.',
+        'In the last quest you found the bottom by trying many values. Can you tell which way is down before you move? Look at each gradient, decide, then check yourself.',
+      ],
+      goals: [
+        {
+          text: 'Lower the loss once with each knob', check: { kind: 'knobs-lowered-loss', count: 3 },
+          showed: 'The sign of the gradient tells you the direction, so there is no need to search.',
+        },
+        {
+          text: 'Let the computer repeat that move until the loss is below 0.3', check: { kind: 'stepped-below', loss: 0.3 },
+          showed: 'You just trained a neuron. Pressing Train does the same thing, only faster.',
+        },
+      ],
+      hints: [
+        'Look at the sign of each gradient, + or −.',
+        'You want the loss to fall, so move each knob against its sign. A wrong move does no harm: just move it back.',
+        'Turn a knob up when its gradient is negative, and down when it is positive. Once each knob has a tick, use the two buttons below the table.',
+      ],
+      explanation: [
+        'Moving every weight against its gradient is called gradient descent. It is how nearly all neural networks learn.',
+        'Notice how the gradients shrink near the bottom, so the steps get smaller by themselves. How far each step goes is set by the learning rate, which is the subject of the next quest.',
+      ],
+    },
   },
   {
     id: 'too-much-energy', chapter: 1, type: 'challenge', title: 'Too much energy', requires: ['downhill'], final: true,
     summary: 'The loss jumps around or blows up. Find out why.',
+    play: {
+      where: 'editor',
+      story: [
+        'This is the same single neuron, now trained automatically. The two groups are easy to separate, and yet it fails.',
+        'Press Train and watch the loss. Then find the setting that causes it, and fix it.',
+      ],
+      goals: [
+        { text: 'Get training to settle: 95% of unseen examples right, and still right 50 steps later', check: { kind: 'unseen-accuracy-holds', atLeast: 0.95, steps: 50 } },
+      ],
+      hints: [
+        'Nothing is wrong with the data or the wiring. Click each block and look at its settings.',
+        'The gradient gives a direction. Something else decides how far each step goes. A step that is too long jumps right over the valley and lands higher on the other side.',
+        'Click the Optimizer and lower its learning rate, for example to 0.1. Then drag the step slider back to 0 and press Train.',
+      ],
+      explanation: [
+        'The learning rate was too high. Every step overshot the bottom of the valley and landed higher than before, so the next gradient was larger and the next jump was longer still.',
+        'Too low a rate is safe but slow. In practice, people try a few values and pick the largest one that stays steady.',
+      ],
+      graph: () => layOut(chain({
+        dataset: { name: 'groups', samples: 300, noise: 0.25 },
+        layers: [{ type: 'dense', units: 1 }],
+        loss: 'mse',
+        optimizer: { kind: 'sgd', learningRate: 1.5 },
+      })),
+      allowedBlocks: [],
+      training: true,
+    },
   },
   {
     id: 'rolling-downhill', chapter: 1, type: 'concept', title: 'Rolling downhill', requires: ['downhill'], optional: true,

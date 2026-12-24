@@ -231,7 +231,7 @@ export function readProbes(session: Session): Record<string, Reading> {
 }
 
 /** Decides what to draw, and the inputs to ask the network about. */
-function makePicture(session: Session, task: Task): { picture: Picture; inputs: Float64Array | null } {
+export function makePicture(session: Session, task: Task): { picture: Picture; inputs: Float64Array | null } {
   const { train, mean, spread } = session.data
   const count = Math.min(train.count, 500)
   const raw = (i: number, k: number) => train.x[i * train.inputs + k] * spread[k] + mean[k]

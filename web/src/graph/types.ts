@@ -5,7 +5,7 @@ export type BlockType =
   | 'dataset' | 'dense' | 'activation' | 'dropout' | 'softmax' | 'loss' | 'optimizer' | 'probe'
 
 export type DatasetName =
-  | 'xor-corners' | 'xor' | 'circles' | 'moons' | 'spirals' | 'blobs' | 'curve' | 'mnist'
+  | 'xor-corners' | 'groups' | 'xor' | 'circles' | 'moons' | 'spirals' | 'blobs' | 'curve' | 'mnist'
 
 export type DatasetSettings = {
   name: DatasetName
