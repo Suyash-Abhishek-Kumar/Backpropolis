@@ -49,9 +49,14 @@ export type Status = {
   view: View | null
   /** What each Probe block sees. Null when not refreshed in this message. */
   probes: Record<string, Reading> | null
+  /** Every Dense layer from first to last. Null when not refreshed in this message. */
+  layers: LayerGradient[] | null
   /** Inside the inspected block. Null when nothing is inspected or not refreshed. */
   peek: Peek | null
 }
+
+/** The average size of the gradients on one Dense block's weights. */
+export type LayerGradient = { block: string; size: number }
 
 /** Counts of values in equal-width bins between `low` and `high`. */
 export type Histogram = { low: number; high: number; counts: number[] }

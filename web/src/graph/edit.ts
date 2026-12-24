@@ -25,15 +25,28 @@ export function addBlock(graph: Graph, type: BlockType, position: Position): { g
   return { graph: { ...graph, blocks: [...graph.blocks, block] }, id }
 }
 
+/** Room for one block and a gap around it. */
+const WIDTH = 210, HEIGHT = 130
+
 /** The nearest place to the right, or `from` itself, where a new block covers no other. */
 export function freeSpot(graph: Graph, from: Position): Position {
-  const WIDTH = 210, HEIGHT = 160
   let { x } = from
   for (;;) {
     const inTheWay = graph.blocks.find(({ position: p }) => p && Math.abs(p.x - x) < WIDTH && Math.abs(p.y - from.y) < HEIGHT)
     if (!inTheWay) return { x, y: from.y }
     x = inTheWay.position!.x + WIDTH
   }
+}
+
+/** The nearest free place in any direction. Sideways is preferred, since networks run left to right. */
+export function nearestSpot(graph: Graph, from: Position): Position {
+  const taken = graph.blocks.flatMap((b) => b.position ?? [])
+  const free = (x: number, y: number) => !taken.some((p) => Math.abs(p.x - x) < WIDTH && Math.abs(p.y - y) < HEIGHT)
+  const cost = (p: Position) => Math.abs(p.x - from.x) + 2 * Math.abs(p.y - from.y)
+  const xs = [from.x, ...taken.flatMap((p) => [p.x + WIDTH, p.x - WIDTH])]
+  const ys = [from.y, ...taken.flatMap((p) => [p.y + HEIGHT, p.y - HEIGHT])]
+  const spots = xs.flatMap((x) => ys.filter((y) => free(x, y)).map((y) => ({ x, y })))
+  return spots.reduce((a, b) => (cost(b) < cost(a) ? b : a))
 }
 
 /** Removes the blocks and every wire touching them. */

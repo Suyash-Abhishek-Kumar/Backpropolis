@@ -2,7 +2,7 @@
 import { DATASETS } from '../graph/blocks'
 import type { BlockOf, Graph, Task } from '../graph/types'
 import type { Mnist } from './datasets'
-import type { Histogram, Info, Peek, Picture, Reading, Speed, Status, View } from './protocol'
+import type { Histogram, Info, LayerGradient, Peek, Picture, Reading, Speed, Status, View } from './protocol'
 import { Session, type LiveSettings } from './session'
 
 const GRID = 48
@@ -76,6 +76,7 @@ export class Trainer {
       measurements: s.measurements.slice(from),
       view: withView ? this.view() : null,
       probes: withView ? this.probes() : null,
+      layers: withView ? layerGradients(this.session) : null,
       peek: withView && this.inspecting ? this.peek(this.inspecting) : null,
     }
   }
@@ -207,6 +208,14 @@ export function inspect(session: Session, id: string): Peek | null {
     }
   }
   return peek
+}
+
+export function layerGradients({ network, detail }: Session): LayerGradient[] {
+  return network.dense.map(({ block, weights, inputs, units }) => {
+    let sum = 0
+    for (let i = weights; i < weights + inputs * units; i++) sum += Math.abs(detail.gradients[i])
+    return { block, size: sum / (inputs * units) }
+  })
 }
 
 /** What every Probe block sees, for the first example of this step. */

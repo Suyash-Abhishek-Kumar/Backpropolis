@@ -40,13 +40,29 @@ export type Play = {
       allowedBlocks: BlockType[]
       /** Show the training controls. */
       training: boolean
+      /** Show how large each layer's gradient is. */
+      gradients?: boolean
     }
+  /** One example in a tiny network, to follow backwards. */
+  | { where: 'trace' }
   /** The step-through page, which can stop inside a single step. */
   | { where: 'step-through' }
   /** One neuron with knobs to turn. The mode decides which controls it has. */
   | { where: 'bench'; mode: 'aim' | 'valley' | 'downhill'; start: Knobs }
 )
 export type BenchPlay = Extract<Play, { where: 'bench' }>
+
+/** A long chain folded into two rows, Dense above and activations below, so it stays readable. */
+function fold(graph: Graph): Graph {
+  let column = 0
+  const blocks = graph.blocks.map((b) => {
+    if (b.type === 'dense') return { ...b, position: { x: ++column * 230, y: 0 } }
+    if (b.type === 'activation') return { ...b, position: { x: column * 230 + 115, y: 140 } }
+    if (b.type === 'dataset') return { ...b, position: { x: 0, y: 290 } }
+    return { ...b, position: { x: (column + (b.type === 'loss' ? 0.5 : 1.4)) * 230, y: 290 } }
+  })
+  return { ...graph, blocks }
+}
 
 export const CHAPTERS = [
   { title: 'Boot up', about: 'Using the tool' },
@@ -273,18 +289,139 @@ export const QUESTS: Quest[] = [
   {
     id: 'straight-line', chapter: 2, type: 'challenge', title: 'The straight line', requires: ['too-much-energy'],
     summary: 'This network can only draw straight boundaries. Why?',
+    play: {
+      where: 'editor',
+      story: [
+        'One neuron can only draw a straight line. This network has nine of them, in two layers, so it should manage to draw a ring around the inner group.',
+        'Press Train and look at the map of its guesses. More neurons did not help, and neither will adding even more. What is missing between the layers?',
+      ],
+      goals: [
+        { text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'circles' } },
+      ],
+      hints: [
+        'Look at the edge between the two colours. However long it trains, it never bends.',
+        'A Dense layer only multiplies and adds. Do that twice, and the result is still only multiplying and adding. Something in between has to bend the values.',
+        "Add an Activation block. Drag from the first Dense's y pin to the Activation's x pin, then from the Activation's y pin to the second Dense's x pin.",
+      ],
+      explanation: [
+        'Two Dense layers in a row can always be replaced by a single one, so the extra layer added nothing. The activation bends each value in between, and that is what makes layers worth stacking.',
+        'With ReLU, each hidden neuron adds one crease. Put a few creases together and the edge can close into a ring.',
+      ],
+      graph: () => {
+        const g = layOut(chain({
+          dataset: { name: 'circles', samples: 300, noise: 0.03 },
+          layers: [{ type: 'dense', units: 8 }, { type: 'dense', units: 1 }],
+          loss: 'binary-cross-entropy',
+          optimizer: { kind: 'adam', learningRate: 0.02 },
+        }))
+        // Leave room between the layers.
+        return { ...g, blocks: g.blocks.map((b) => (b.position!.x > 230 ? { ...b, position: { ...b.position!, x: b.position!.x + 230 } } : b)) }
+      },
+      allowedBlocks: ['dense', 'activation'],
+      training: true,
+    },
   },
   {
     id: 'follow-the-blame', chapter: 2, type: 'concept', title: 'Follow the blame', requires: ['straight-line'],
     summary: 'Trace one gradient backwards through the network.',
+    play: {
+      where: 'trace',
+      story: [
+        'In chapter 1 the gradients were simply given to you. A weight in the first layer never touches the guess directly, so how can anyone know how much it is to blame?',
+        'Work it out yourself for the marked weight. Start at the mistake and go backwards, clicking each number the blame is multiplied by.',
+      ],
+      goals: [
+        {
+          text: "Trace the blame back to the marked weight", check: { kind: 'blame-traced' },
+          showed: 'A gradient is just the numbers along the path, multiplied together.',
+        },
+        {
+          text: 'Use the gradient to lower the loss', check: { kind: 'lowered-with-gradient' },
+          showed: 'The gradient predicted the change before you made it.',
+        },
+      ],
+      hints: [
+        'Go from right to left. The instructions under the network say what to look for next.',
+        'The path runs from the guess to h1, and from h1 to x1. The other hidden neuron is not on it.',
+        'Click, in this order: "off by", the weight between h1 and the guess, the slope of h1, and x1. Then turn the weight against the sign of its gradient.',
+      ],
+      explanation: [
+        'This is backpropagation. A real network does the same for every weight at once, and reuses the blame it has already worked out for each neuron, so one trip backwards is enough for all of them.',
+        'Notice what the slope did: it cut the blame down to a small part. That happens again at every layer it passes, which is the problem in the next quest.',
+      ],
+    },
   },
   {
     id: 'silent-layers', chapter: 2, type: 'challenge', title: 'The silent layers', requires: ['follow-the-blame'],
     summary: 'The first layers barely learn. Something swallows their gradients.',
+    play: {
+      where: 'editor',
+      story: [
+        'Five Dense layers are plenty for two moons, yet this network does no better than guessing.',
+        'Press Train and compare the gradients below. Which layers hear almost nothing? Find what is swallowing the blame.',
+      ],
+      goals: [
+        { text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'moons' } },
+      ],
+      hints: [
+        'The gradient shrinks a little more at every layer on the way back from the loss. Look at what sits between the layers.',
+        'In the last quest, the blame was multiplied by the slope of the sigmoid, which is never more than 0.25. Four of those slopes together leave at most 1/256.',
+        'Click each Activation block and change it from Sigmoid to ReLU or Tanh, all four of them. Then press Train.',
+      ],
+      explanation: [
+        'This is called the vanishing gradient problem, and it held back deep networks for years. Each sigmoid multiplies the blame by a slope of at most a quarter, so the first layers hardly moved.',
+        "ReLU has a slope of exactly 1 wherever it lets a value through, so blame can pass many layers without shrinking. That is a large part of why it is the usual choice.",
+      ],
+      graph: () => fold(chain({
+        dataset: { name: 'moons', samples: 300, noise: 0.1 },
+        layers: [
+          ...Array.from({ length: 4 }, () => [{ type: 'dense', units: 8 } as const, { type: 'activation', kind: 'sigmoid' } as const]).flat(),
+          { type: 'dense', units: 1 },
+        ],
+        loss: 'binary-cross-entropy',
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
+      })),
+      allowedBlocks: ['dense', 'activation'],
+      training: true,
+      gradients: true,
+    },
   },
   {
     id: 'spiral', chapter: 2, type: 'boss', title: 'The spiral', requires: ['silent-layers'], final: true,
-    summary: 'Separate two spirals, starting from an empty canvas.',
+    summary: 'Separate two spirals, starting with nothing but the data.',
+    play: {
+      where: 'editor',
+      story: [
+        'Two spirals, wound around each other. No straight line comes close, and a single small layer is not enough either.',
+        'You only get the data. The rest of the network is yours to build, with everything this chapter taught you. There is no single right answer.',
+      ],
+      goals: [
+        {
+          text: 'Build a network that can train', check: { kind: 'steps', atLeast: 1 },
+          showed: 'It runs. Watch the map to see whether it is large enough for the job.',
+        },
+        { text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'spirals' } },
+      ],
+      hints: [
+        'Every network so far had the same parts: data, layers with activations between them, a loss, and an optimizer. The status line under the network says what is still missing.',
+        "The last Dense needs 1 unit, because the answer is one of two classes. The Loss needs two wires: the last Dense's y, and the Dataset's target. If the map bends too little, use more units or one more layer.",
+        'This works: Dense 16, ReLU, Dense 16, ReLU, Dense 1, then Loss and Optimizer. Keep the settings they start with, and train for a few hundred steps.',
+      ],
+      explanation: [
+        'You built a deep network from scratch. The first layer draws simple creases, the next one combines them into bent shapes, and together they can follow a spiral.',
+        'It got there on examples it never trained on. The next chapter is about that difference: learning a pattern, or just memorising the examples.',
+      ],
+      graph: () => ({
+        version: 1,
+        seed: 1,
+        blocks: layOut(chain({
+          dataset: { name: 'spirals', samples: 400, noise: 0.02 }, layers: [], loss: 'binary-cross-entropy', optimizer: {},
+        })).blocks.filter((b) => b.type === 'dataset'),
+        wires: [],
+      }),
+      allowedBlocks: ['dense', 'activation', 'loss', 'optimizer', 'probe'],
+      training: true,
+    },
   },
   {
     id: 'copycats', chapter: 2, type: 'challenge', title: 'Copycats', requires: ['follow-the-blame'], optional: true,

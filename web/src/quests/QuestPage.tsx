@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Guided, type Moment } from '../Guided'
 import { QuestEditor } from '../editor/Sandbox'
 import { createEditorStore, sandboxStore } from '../editor/store'
+import { FollowBlame } from './FollowBlame'
 import { OneNeuron } from './OneNeuron'
 import { updateMet, type Evidence } from './check'
 import { useProgress } from './progress'
@@ -44,6 +45,7 @@ function Playing({ quest, play, startOver }: { quest: Quest; play: Play; startOv
   if (play.where === 'bench') {
     return <OneNeuron play={play} report={report} bar={bar} passed={passed} card={<QuestCard play={play} met={met} passed={passed} />} />
   }
+  if (play.where === 'trace') return <FollowBlame report={report} bar={bar} card={<QuestCard play={play} met={met} passed={passed} />} />
   return play.where === 'editor'
     ? <InEditor play={play} met={met} passed={passed} report={report} bar={bar} />
     : <InStepThrough play={play} met={met} passed={passed} report={report} bar={bar} />
@@ -65,7 +67,7 @@ function InEditor({ play, met, passed, report, bar }: Inner<'editor'>) {
     location.hash = 'sandbox'
   }
   return (
-    <QuestEditor store={store} bar={bar} allowedBlocks={play.allowedBlocks} training={play.training} onProgress={report}
+    <QuestEditor store={store} bar={bar} allowedBlocks={play.allowedBlocks} training={play.training} gradients={play.gradients} onProgress={report}
       card={<QuestCard play={play} met={met} passed={passed}>
         {play.training && <button onClick={toSandbox}>Copy this network to the sandbox</button>}
       </QuestCard>} />

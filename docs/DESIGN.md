@@ -324,7 +324,7 @@ Side quests can also be added after release without changing anyone's progress.
 | **Tutorial** | Rounded | Learns a control by using it |
 | **Concept** | Square | Short explanation, then a hands-on task that shows the idea |
 | **Challenge** | Hexagon | Diagnoses and fixes a broken network |
-| **Boss** | Double border | Builds a network from an empty canvas, using the whole chapter |
+| **Boss** | Double border | Builds a network from nothing but the data, using the whole chapter |
 
 ### The quests
 
@@ -342,7 +342,7 @@ Side quests can also be added after release without changing anyone's progress.
 | 8 | The straight line | Challenge | No activation between layers; the boundary can't bend | 7 |
 | 9 | Follow the blame | Concept | Trace one gradient backwards through the network | 8 |
 | 10 | The silent layers | Challenge | Many sigmoid layers; early gradients almost vanish | 9 |
-| 11 | The spiral (final) | Boss | Separate two spirals from an empty canvas | 10 |
+| 11 | The spiral (final) | Boss | Separate two spirals, starting with only the data | 10 |
 | 12 | Hold some back | Concept | Compare training and validation results | 11 |
 | 13 | The memorizer | Challenge | Large network, few noisy samples; validation loss rises | 12 |
 | 14 | Many answers | Concept | Use softmax to choose between several classes | 11 |

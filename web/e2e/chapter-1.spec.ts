@@ -1,28 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { parts, test } from './quest'
 
-test('chapter 1 can be played from start to finish', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  const shot = async (name: string) => {
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
-  }
-  await page.addInitScript(() => {
-    localStorage.getItem('backpropolis.progress') ?? localStorage.setItem('backpropolis.progress', JSON.stringify({
-      kind: 'backpropolis-progress', version: 1, completed: ['first-wire', 'press-play', 'step-and-rewind'],
-    }))
-  })
-  const goals = page.getByRole('list', { name: 'Goals' })
-  const done = page.getByRole('heading', { name: 'Quest complete' })
-  const start = async (title: string) => {
-    await expect(page.getByRole('heading', { name: title })).toBeVisible()
-    await page.getByRole('link', { name: 'Start' }).click()
-    await expect(goals).toBeVisible()
-    await expect(goals.getByText('(done)')).toHaveCount(0)
-  }
-  const back = () => page.getByRole('link', { name: 'Back to the questbook' }).click()
-  await page.goto('/')
-
-  await start('Weighted sum')
+test('Weighted sum', async ({ page, quest, shot }) => {
+  const { done } = parts(page)
+  await quest('Weighted sum', 3)
   await shot('c1-weighted-sum')
   await page.getByRole('slider', { name: 'weight 1' }).fill('2')
   await page.getByRole('slider', { name: 'weight 2' }).fill('-2')
@@ -30,9 +11,13 @@ test('chapter 1 can be played from start to finish', async ({ page }) => {
   await page.getByRole('slider', { name: 'bias' }).fill('0')
   await expect(done).toBeVisible()
   await shot('c2-weighted-sum-done')
-  await back()
+  await page.getByRole('link', { name: 'Back to the questbook' }).click()
+  await expect(page.getByText('4 of 15 main quests done')).toBeVisible()
+})
 
-  await start('How wrong?')
+test('How wrong?', async ({ page, quest, shot }) => {
+  const { goals, done } = parts(page)
+  await quest('How wrong?', 4)
   // Dragging past the bottom without stopping there doesn't count.
   for (const v of [-0.5, 0, 0.5, 1, 1.4, 3]) await page.getByRole('slider', { name: 'weight 1' }).fill(String(v))
   await expect(goals.getByText('(done)')).toHaveCount(0)
@@ -42,9 +27,13 @@ test('chapter 1 can be played from start to finish', async ({ page }) => {
   await page.getByRole('slider', { name: 'weight 1' }).fill('5')
   await expect(done).toBeVisible()
   await shot('c4-how-wrong-done')
-  await back()
+  await page.getByRole('link', { name: 'Back to the questbook' }).click()
+  await expect(page.getByText('5 of 15 main quests done')).toBeVisible()
+})
 
-  await start('Downhill')
+test('Downhill', async ({ page, quest, shot }) => {
+  const { goals, done } = parts(page)
+  await quest('Downhill', 5)
   await page.getByRole('button', { name: 'weight 1 down' }).click()
   await expect(page.getByText('✕ Uphill.')).toBeVisible()
   const repeat = page.getByRole('button', { name: 'Repeat 10 times' })
@@ -61,10 +50,14 @@ test('chapter 1 can be played from start to finish', async ({ page }) => {
   if (!(await done.isVisible())) await repeat.click()
   await expect(done).toBeVisible()
   await shot('c6-downhill-done')
-  await back()
+  await page.getByRole('link', { name: 'Back to the questbook' }).click()
+  await expect(page.getByText('6 of 15 main quests done')).toBeVisible()
+})
 
-  await start('Too much energy')
-  await page.getByRole('button', { name: 'Train', exact: true }).click()
+test('Too much energy', async ({ page, quest, shot }) => {
+  const { done, train } = parts(page)
+  await quest('Too much energy', 6)
+  await train.click()
   await page.waitForTimeout(1500)
   await expect(page.getByText('lower the learning rate')).toHaveCount(0)
   await shot('c7-too-much-energy')
@@ -72,11 +65,10 @@ test('chapter 1 can be played from start to finish', async ({ page }) => {
   await page.locator('.block', { hasText: 'Optimizer' }).click()
   await page.getByLabel('Learning rate').fill('0.1')
   await page.getByRole('slider', { name: 'Rewind to step' }).fill('0')
-  const train = page.getByRole('button', { name: 'Train', exact: true })
-  if (await train.isVisible()) await train.click()
+  // Rewinding pauses training, but not in the same instant.
+  await train.click()
   await expect(done).toBeVisible({ timeout: 15_000 })
   await shot('c8-too-much-energy-done')
-  await back()
+  await page.getByRole('link', { name: 'Back to the questbook' }).click()
   await expect(page.getByText('7 of 15 main quests done')).toBeVisible()
-  expect(errors).toEqual([])
 })

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { dataSeenBy } from '../editor/preview'
 import { Session } from '../engine/session'
+import { layerGradients } from '../engine/trainer'
+import { chain } from '../graph/build'
 import { addBlock, connect } from '../graph/edit'
-import type { Graph } from '../graph/types'
+import type { BlockOf, Graph } from '../graph/types'
+import { validate } from '../graph/validate'
 import { isMet, updateMet, type Evidence } from './check'
 import { Bench, stepped, type Knobs } from './bench'
 import { LINES, placeOf } from './layout'
 import { fromProgressFile, toProgressFile } from './progress'
+import { follow, gradientOf, moved, PATH, START, valueAt } from './trace'
 import { CHAPTERS, pathTo, questById, QUESTS, statusOf } from './quests'
 
 const editorQuest = (id: string) => {
@@ -58,7 +62,7 @@ describe('the quest map', () => {
     expect(status(['first-wire'], 'press-play')).toBe('available')
     expect(status(['first-wire'], 'first-wire')).toBe('complete')
     const built = QUESTS.filter((q) => q.play).map((q) => q.id)
-    expect(status(built, 'straight-line')).toBe('coming')
+    expect(status(built, 'hold-some-back')).toBe('coming')
   })
 })
 
@@ -171,6 +175,95 @@ describe('Too much energy', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('fails as given and passes with a lower rate, seed %i', (seed) => {
     expect(passes(seed)).toBe(false)
     expect(passes(seed, 0.1)).toBe(true)
+  })
+})
+
+/** Trains until the quest is passed. Returns the step, or null if it never is. */
+function solvedAt(id: string, graph: Graph, steps: number): number | null {
+  const s = new Session(graph)
+  while (s.step < steps && s.nextStep()) if (allMet(id, { graph, reached: s.reached, measurements: s.measurements })) return s.step
+  return null
+}
+const SEEDS = [1, 2, 3, 4]
+
+describe('The straight line', () => {
+  const given = () => editorQuest('straight-line').graph()
+  const data = (given().blocks[0] as BlockOf<'dataset'>).settings
+  const optimizer = { kind: 'adam', learningRate: 0.02 } as const
+  it.each(SEEDS)('needs an activation, not more neurons, seed %i', (seed) => {
+    expect(solvedAt('straight-line', { ...given(), seed }, 400)).toBeNull()
+    const net = (layers: Parameters<typeof chain>[0]['layers']) => chain({ seed, dataset: data, layers, loss: 'binary-cross-entropy', optimizer })
+    expect(solvedAt('straight-line', net([{ type: 'dense', units: 32 }, { type: 'dense', units: 32 }, { type: 'dense', units: 1 }]), 200)).toBeNull()
+    for (const kind of ['relu', 'tanh', 'sigmoid'] as const) {
+      expect(solvedAt('straight-line', net([{ type: 'dense', units: 8 }, { type: 'activation', kind }, { type: 'dense', units: 1 }]), 1000), kind).not.toBeNull()
+    }
+  })
+  it('does not count an easier dataset', () => {
+    const graph = given()
+    const easy = { ...graph, blocks: graph.blocks.map((b) => (b.type === 'dataset' ? { ...b, settings: { ...b.settings, name: 'groups' as const } } : b)) }
+    expect(solvedAt('straight-line', easy, 300)).toBeNull()
+  })
+})
+
+describe('Follow the blame', () => {
+  it("agrees with the engine's own gradient", () => {
+    const { network } = new Session(chain({
+      dataset: { name: 'groups', normalize: false },
+      layers: [{ type: 'dense', units: 2, bias: false }, { type: 'activation', kind: 'sigmoid' }, { type: 'dense', units: 1, bias: false }],
+      loss: 'binary-cross-entropy', optimizer: {},
+    }))
+    const p = Float64Array.from([...START.first.flat(), ...START.second])
+    const pass = network.forward(p, Float64Array.from(START.x), 1)
+    const { loss, blame } = network.loss(pass.outputs.get(network.prediction)!, Float64Array.of(START.answer))
+    expect(follow(START).loss).toBeCloseTo(loss, 10)
+    expect(gradientOf(START)).toBeCloseTo(network.backward(p, pass, blame).gradients[0], 10)
+  })
+  it('shows different numbers at every stop, and predicts a small move well', () => {
+    const all = ([...PATH, 'x1', 'slope1', 'second1', 'first00', 'first01', 'first10', 'first11'] as const).map((s) => valueAt(START, s).toFixed(2))
+    expect(new Set(all).size).toBe(all.length)
+    for (const by of [-0.1, 0.1]) {
+      const change = follow(moved(START, by)).loss - follow(START).loss
+      expect(Math.sign(change)).toBe(Math.sign(by))
+      expect(change / (gradientOf(START) * by)).toBeGreaterThan(0.85)
+      expect(change / (gradientOf(START) * by)).toBeLessThan(1.15)
+    }
+  })
+})
+
+describe('The silent layers', () => {
+  const given = (seed: number, kind: 'sigmoid' | 'relu' | 'tanh'): Graph => {
+    const g = editorQuest('silent-layers').graph()
+    return { ...g, seed, blocks: g.blocks.map((b) => (b.type === 'activation' ? { ...b, settings: { kind } } : b)) }
+  }
+  it.each(SEEDS)('is stuck with sigmoids and learns without them, seed %i', (seed) => {
+    expect(solvedAt('silent-layers', given(seed, 'sigmoid'), 1000)).toBeNull()
+    for (const kind of ['relu', 'tanh'] as const) expect(solvedAt('silent-layers', given(seed, kind), 1500), kind).not.toBeNull()
+  })
+  it('shows it in the gradients', () => {
+    const firstToLast = (kind: 'sigmoid' | 'relu') => {
+      const sizes = layerGradients(new Session(given(1, kind)))
+      expect(sizes).toHaveLength(5)
+      return sizes[0].size / sizes[4].size
+    }
+    expect(firstToLast('sigmoid')).toBeLessThan(0.01)
+    expect(firstToLast('relu')).toBeGreaterThan(0.1)
+  })
+})
+
+describe('The spiral', () => {
+  const start = editorQuest('spiral').graph()
+  const data = (start.blocks[0] as BlockOf<'dataset'>).settings
+  const net = (seed: number, ...units: number[]) => chain({
+    seed, dataset: data, loss: 'binary-cross-entropy', optimizer: {},
+    layers: [...units.flatMap((n) => [{ type: 'dense', units: n } as const, { type: 'activation' } as const]), { type: 'dense', units: 1 }],
+  })
+  it('starts with only the data', () => {
+    expect(start.blocks.map((b) => b.type)).toEqual(['dataset'])
+    expect(validate(start).ok).toBe(false)
+  })
+  it.each(SEEDS)('passes with the last hint, but not with one small layer, seed %i', (seed) => {
+    expect(solvedAt('spiral', net(seed, 16, 16), 800)).not.toBeNull()
+    expect(solvedAt('spiral', net(seed, 8), 1000)).toBeNull()
   })
 })
 

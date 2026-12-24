@@ -50,6 +50,8 @@ button.danger:hover:not(:disabled) { background: #4a2626; }
 .pin { position: relative; padding: 2px 12px; font-size: 12px; color: var(--dim); }
 .pin.out { text-align: right; }
 .pin .react-flow__handle { width: 11px; height: 11px; border: 2px solid var(--panel); background: var(--pin); }
+/* Easier to grab, above all when zoomed out. */
+.pin .react-flow__handle::after { content: ''; position: absolute; inset: -6px; }
 .kind-values { --pin: #c9d1d9; }
 .kind-any { --pin: #8b949e; }
 .kind-target { --pin: var(--data); }

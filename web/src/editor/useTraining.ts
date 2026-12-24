@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { trainingKey } from '../graph/edit'
 import type { BlockOf, Graph } from '../graph/types'
-import type { FromWorker, Info, Peek, Reading, Speed, Status, ToWorker, View } from '../engine/protocol'
+import type { FromWorker, Info, LayerGradient, Peek, Reading, Speed, Status, ToWorker, View } from '../engine/protocol'
 import type { Measurement } from '../engine/session'
 
 export type Training = {
@@ -14,6 +14,7 @@ export type Training = {
   measurements: readonly Measurement[]
   view: View | null
   probes: Record<string, Reading>
+  layers: readonly LayerGradient[]
   peek: Peek | null
   play: (speed: Speed) => void
   pause: () => void
@@ -34,7 +35,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
   const loaded = useRef<{ full: string; live: string } | null>(null)
   const measurements = useRef<Measurement[]>([])
   const [state, setState] = useState<Omit<Training, 'play' | 'pause' | 'step' | 'goTo' | 'inspect' | 'measurements' | 'stale'>>({
-    phase: 'waiting', message: null, info: null, status: null, view: null, probes: {}, peek: null,
+    phase: 'waiting', message: null, info: null, status: null, view: null, probes: {}, layers: [], peek: null,
   })
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const send = (message: ToWorker) => worker.current?.postMessage(message)
@@ -57,6 +58,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
           status: m.status,
           view: m.status.view ?? s.view,
           probes: m.status.probes ?? s.probes,
+          layers: m.status.layers ?? s.layers,
           peek: m.status.peek ?? s.peek,
         }))
         redraw()
@@ -89,7 +91,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
       }
       run.current++
       measurements.current = []
-      setState({ phase: 'loading', message: 'Building the network…', info: null, status: null, view: null, probes: {}, peek: null })
+      setState({ phase: 'loading', message: 'Building the network…', info: null, status: null, view: null, probes: {}, layers: [], peek: null })
       send({ type: 'load', run: run.current, graph, mnistUrl: new URL('data/mnist-6000.bin', document.baseURI).href })
     }, 200)
     return () => clearTimeout(timer)

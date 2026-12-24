@@ -6,6 +6,7 @@ import type { BlockType, Graph } from '../graph/types'
 import { validate } from '../graph/validate'
 import { Canvas } from './Canvas'
 import { Inspector, ProblemList } from './Inspector'
+import { LayerGradients } from './LayerGradients'
 import { Palette } from './Palette'
 import { STARTERS } from './starters'
 import type { Evidence } from '../quests/check'
@@ -31,6 +32,8 @@ type QuestMode = {
   card: ReactNode
   allowedBlocks: readonly BlockType[]
   training: boolean
+  /** Show how large each layer's gradient is. */
+  gradients?: boolean
   onProgress: (evidence: Evidence) => void
 }
 
@@ -154,6 +157,8 @@ function Editor({ quest }: { quest?: QuestMode }) {
       <Canvas graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
       <div className="side">
         {quest?.card}
+        {quest?.gradients && !training.stale && training.layers.length > 0 &&
+          <LayerGradients layers={training.layers} />}
         {(!quest || selection) && <Inspector graph={graph} validation={validation} peek={training.peek} />}
         {showTraining && validation.problems.length > 0 && (
           <section className="problems-panel" aria-label="Problems">

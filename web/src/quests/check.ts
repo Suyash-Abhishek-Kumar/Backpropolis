@@ -1,7 +1,7 @@
 // Decides whether a quest's goals are met. Goals look at results, never at one
 // exact network, so any solution that works counts.
 import type { Measurement } from '../engine/session'
-import type { BlockType, Graph } from '../graph/types'
+import type { BlockType, DatasetName, Graph } from '../graph/types'
 
 export type Check =
   | { kind: 'has-block'; type: BlockType }
@@ -9,7 +9,8 @@ export type Check =
   | { kind: 'steps'; atLeast: number }
   /** Training loss, compared with the loss before the first step. */
   | { kind: 'loss-fell-to'; fraction: number }
-  | { kind: 'unseen-accuracy'; atLeast: number }
+  /** With `on`, only results on a fair number of examples from that dataset count. */
+  | { kind: 'unseen-accuracy'; atLeast: number; on?: DatasetName }
   /** The latest steps, all of them, so a lucky moment while jumping around doesn't pass. */
   | { kind: 'unseen-accuracy-holds'; atLeast: number; steps: number }
   // On the one-neuron bench:
@@ -19,6 +20,9 @@ export type Check =
   | { kind: 'loss-past-lowest'; by: number }
   | { kind: 'knobs-lowered-loss'; count: number }
   | { kind: 'stepped-below'; loss: number }
+  // Following the blame:
+  | { kind: 'blame-traced' }
+  | { kind: 'lowered-with-gradient' }
   | { kind: 'phases-visited'; count: number }
   | { kind: 'went-back' }
 
@@ -45,6 +49,8 @@ export type Evidence = {
   knobsLowered?: number
   /** The loss after a step along the gradients. */
   lossAfterStep?: number
+  blameTraced?: boolean
+  loweredWithGradient?: boolean
 }
 
 export function isMet(check: Check, e: Evidence): boolean {
@@ -62,7 +68,7 @@ export function isMet(check: Check, e: Evidence): boolean {
       return list.some((m) => m.step > 0 && m.train.loss <= list[0].train.loss * check.fraction)
     }
     case 'unseen-accuracy':
-      return !!e.measurements?.some((m) => m.step > 0 && (m.validation?.accuracy ?? 0) >= check.atLeast)
+      return (!check.on || trainsOn(e.graph, check.on)) && !!e.measurements?.some((m) => m.step > 0 && (m.validation?.accuracy ?? 0) >= check.atLeast)
     case 'unseen-accuracy-holds': {
       const list = e.measurements ?? []
       const slip = list.findLastIndex((m) => m.step === 0 || !((m.validation?.accuracy ?? 0) >= check.atLeast))
@@ -78,11 +84,21 @@ export function isMet(check: Check, e: Evidence): boolean {
       return (e.knobsLowered ?? 0) >= check.count
     case 'stepped-below':
       return (e.lossAfterStep ?? Infinity) < check.loss
+    case 'blame-traced':
+      return !!e.blameTraced
+    case 'lowered-with-gradient':
+      return !!e.loweredWithGradient
     case 'phases-visited':
       return (e.phases?.size ?? 0) >= check.count
     case 'went-back':
       return !!e.wentBack
   }
+}
+
+/** A handful of held-back examples could all be right by luck. */
+function trainsOn(graph: Graph | undefined, name: DatasetName): boolean {
+  const data = graph?.blocks.find((b) => b.type === 'dataset')
+  return data?.type === 'dataset' && data.settings.name === name && data.settings.samples * data.settings.validation >= 40
 }
 
 /**
