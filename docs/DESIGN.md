@@ -1,6 +1,6 @@
 # Backpropolis: design document
 
-Status: draft for review. Milestones 0 (prototype) and 1 (training engine) are built in `web/`; everything else is still to come. "Backpropolis" is a working title; the project folder is `NeuralNets`.
+Status: draft for review. Milestones 0 (prototype), 1 (training engine) and 2 (editor) are built in `web/`, and milestone 3 (live view) is partly built; everything else is still to come. "Backpropolis" is a working title; the project folder is `NeuralNets`.
 
 **Contents**
 
@@ -586,7 +586,7 @@ classDiagram
     Engine <|.. LocalEngine
 ```
 
-Training will run in a background worker so the page stays responsive. Until the editor exists, the page's networks are small enough to train without one. Engines send summaries, such as histograms and averages. Full tensors are sent only for what the user is looking at.
+Training runs in a background worker so the page stays responsive. The step-through page still trains on the page itself, because its networks are tiny and it needs every number of every step. Engines send summaries, such as histograms and averages. Full tensors are sent only for what the user is looking at.
 
 ### Folders
 

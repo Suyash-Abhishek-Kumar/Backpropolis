@@ -4,11 +4,37 @@ Learn how neural networks work by watching one learn, one step at a time.
 
 Backpropolis will be a visual tool for building neural networks from blocks, inspired by Unreal Engine's Blueprints. You'll connect blocks, train the network, pause at any moment, and see the numbers behind every weight.
 
-**Status: early prototype.** The name is a working title. So far there is one screen, where small ready-made networks learn four problems: XOR, circles, moons and spirals.
+**Status: early prototype.** The name is a working title. There are two screens so far:
+
+- **Sandbox:** build a network by dragging blocks onto a canvas and wiring them up, then train it and watch it learn.
+- **Watch it learn:** step through one small network's training, phase by phase, with every number visible.
+
+![The sandbox after training a small network to separate two moons](docs/images/sandbox.png)
+
+## The sandbox
+
+- Eight blocks: Dataset, Dense, Activation, Dropout, Softmax, Loss, Optimizer and Probe.
+- Every wire shows what it carries, such as "8 values". Sizes come from the wiring, so a Dense block only asks how many units it has.
+- Mistakes are explained in plain words, such as "There are 3 classes, so the prediction needs 3 values". Wires that would make a loop are refused.
+- Training runs in the background, so even a 50,000-parameter network on MNIST digits leaves the page smooth.
+- Rewind to any earlier step. Change the learning rate mid-training and carry on from there.
+- Click any block to look inside it during the current step: each neuron's inputs, weights and sum, the gradients, and what an activation passes back. Big layers show the spread of their weights and gradients instead.
+- Probe blocks show what's on a wire, live, right on the canvas.
+- Type in a Dense block's starting weights by hand, and use a Step activation, to try the classic pen-and-paper XOR.
+- Undo and redo. Your work is kept in the browser, and you can save it to a file and open it again.
+- Starting points: moons, three blobs, a noisy curve, MNIST digits, XOR by hand, or an empty canvas.
+
+### Things to try in the sandbox
+
+1. Press **Train** and watch the moons get separated.
+2. Delete the **Activation** block and wire the two Dense blocks together. Train again: without it, the network can only draw a straight line.
+3. Set the optimizer's learning rate to 5 and see what happens. Then rewind and lower it.
+4. Start from **XOR by hand**. The weights are typed in: hidden neuron 1 is OR, neuron 2 is NAND, and the output is AND. Click a Dense block to check the sums, then change the output's bias from −1.5 to −0.5 and press Train: it never fixes itself, because no gradient gets back through a step.
+5. Start from **MNIST digits** and train at **Fast**. It gets about 90% of unseen digits right within a minute.
+
+## Watch it learn
 
 ![A network with two hidden layers after learning to separate two spirals](docs/images/spirals.png)
-
-## What the prototype does
 
 - Steps through training in five phases: example, forward, loss, backward, update.
 - Shows live values, weights and gradients on every wire.
@@ -19,7 +45,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 
 Everything runs in your browser. There is no server and no account.
 
-### Things to try
+### Things to try here
 
 1. Press **Next phase** five times and follow the numbers forward, then back.
 2. Click a wire during **Backward** to see how its gradient is calculated.
@@ -51,8 +77,8 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 
 - [x] XOR prototype
 - [x] Training engine for any network built from the first eight blocks
-- [ ] Drag-and-drop editor
-- [ ] Live view of any wire or block
+- [x] Drag-and-drop editor, with training in the background
+- [ ] Live view of any wire or block (started: probes and looking inside blocks)
 - [ ] Questbook: tutorials and broken networks to fix, plus PyTorch code export
 - [ ] First public web release
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
@@ -61,6 +87,6 @@ The [design document](docs/DESIGN.md) explains the full plan, and the [block cat
 
 ## Built with
 
-TypeScript, React and Vite. The neural network maths is written from scratch in [`web/src/engine`](web/src/engine/README.md), without a machine learning library, so it can be read and learned from. PyTorch is only used to check that the answers are right.
+TypeScript, React, Vite and [React Flow](https://reactflow.dev). The neural network maths is written from scratch in [`web/src/engine`](web/src/engine/README.md), without a machine learning library, so it can be read and learned from. PyTorch is only used to check that the answers are right.
 
 `web/public/data/mnist-6000.bin` is a 6,000-digit subset of the [MNIST database](http://yann.lecun.com/exdb/mnist/) by Yann LeCun, Corinna Cortes and Christopher J.C. Burges.

@@ -161,7 +161,7 @@ describe('learning', () => {
 
   it('leaves weights that do not feed the loss alone, even with weight decay', () => {
     const g = moons({ weightDecay: 0.5 })
-    g.blocks.push({ id: 'spare', type: 'dense', settings: { units: 2, bias: true, init: 'random' } })
+    g.blocks.push({ id: 'spare', type: 'dense', settings: { units: 2, bias: true, init: 'random', manual: null } })
     g.wires.push({ from: { block: 'data', pin: 'x' }, to: { block: 'spare', pin: 'x' } })
     const s = new Session(g)
     const { weights } = s.network.dense.find((d) => d.block === 'spare')!

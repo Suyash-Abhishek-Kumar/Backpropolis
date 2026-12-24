@@ -94,6 +94,15 @@ export class Network {
     for (const d of this.dense) {
       const next = random(this.graph.seed, 'weights', d.block)
       const settings = this.graph.blocks.find((b) => b.id === d.block)!.settings as DenseSettings
+      if (settings.init === 'manual') {
+        // The validator has checked that the numbers fit this block.
+        const { weights, bias } = settings.manual!
+        for (let u = 0; u < d.units; u++) {
+          for (let i = 0; i < d.inputs; i++) p[d.weights + u * d.inputs + i] = weights[u][i]
+          if (d.bias !== null) p[d.bias + u] = bias[u]
+        }
+        continue
+      }
       const reach = {
         zeros: 0,
         random: 1,
@@ -132,6 +141,7 @@ export class Network {
         case 'activation':
           if (block.settings.kind === 'relu') for (let i = 0; i < y.length; i++) y[i] = a[i] > 0 ? a[i] : 0
           else if (block.settings.kind === 'tanh') for (let i = 0; i < y.length; i++) y[i] = Math.tanh(a[i])
+          else if (block.settings.kind === 'step') for (let i = 0; i < y.length; i++) y[i] = a[i] > 0 ? 1 : 0
           else for (let i = 0; i < y.length; i++) y[i] = sigmoid(a[i])
           break
         case 'dropout': {
@@ -216,6 +226,8 @@ export class Network {
         case 'activation':
           if (block.settings.kind === 'relu') for (let i = 0; i < y.length; i++) back[i] = a[i] > 0 ? g[i] : 0
           else if (block.settings.kind === 'tanh') for (let i = 0; i < y.length; i++) back[i] = g[i] * (1 - y[i] * y[i])
+          // A step is flat on both sides of the jump, so no blame gets through.
+          else if (block.settings.kind === 'step') back.fill(0)
           else for (let i = 0; i < y.length; i++) back[i] = g[i] * y[i] * (1 - y[i])
           break
         case 'dropout': {

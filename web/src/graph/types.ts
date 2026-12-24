@@ -18,9 +18,17 @@ export type DatasetSettings = {
   batchSize: number
   normalize: boolean
 }
-export type Init = 'zeros' | 'random' | 'xavier' | 'he'
-export type DenseSettings = { units: number; bias: boolean; init: Init }
-export type ActivationSettings = { kind: 'relu' | 'sigmoid' | 'tanh' }
+export type Init = 'zeros' | 'random' | 'xavier' | 'he' | 'manual'
+/** Starting weights typed in by hand: one row per unit, one number per input. */
+export type ManualWeights = { weights: number[][]; bias: number[] }
+export type DenseSettings = {
+  units: number
+  bias: boolean
+  init: Init
+  /** Used when `init` is 'manual'. */
+  manual: ManualWeights | null
+}
+export type ActivationSettings = { kind: 'relu' | 'sigmoid' | 'tanh' | 'step' }
 export type DropoutSettings = { rate: number }
 export type LossSettings = { kind: 'mse' | 'binary-cross-entropy' | 'cross-entropy' }
 export type OptimizerSettings = {

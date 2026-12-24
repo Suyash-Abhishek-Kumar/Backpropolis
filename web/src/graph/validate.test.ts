@@ -91,9 +91,30 @@ describe('validate', () => {
     expect(messages(g, 'warning')).toContain('already applies softmax')
 
     const spare = good()
-    spare.blocks.push({ id: 'spare', type: 'dense', settings: { units: 2, bias: true, init: 'he' } })
+    spare.blocks.push({ id: 'spare', type: 'dense', settings: { units: 2, bias: true, init: 'he', manual: null } })
     spare.wires.push({ from: { block: 'data', pin: 'x' }, to: { block: 'spare', pin: 'x' } })
     expect(validate(spare).ok).toBe(true)
     expect(messages(spare, 'warning')).toContain("won't learn")
+  })
+
+  it('warns about ReLU right before a cross-entropy loss', () => {
+    const g = chain({
+      dataset: { name: 'xor' },
+      layers: [{ type: 'dense', units: 2 }, { type: 'activation' }, { type: 'dense', units: 1 }, { type: 'activation', kind: 'relu' }],
+      loss: 'binary-cross-entropy', optimizer: {},
+    })
+    const v = validate(g)
+    expect(v.ok).toBe(true)
+    expect(v.problems.some((p) => p.level === 'warning' && p.block === 'activation-4' && /never goes below 0/.test(p.message))).toBe(true)
+  })
+
+  it('warns that all-zero hidden weights stay identical, but not for the output layer', () => {
+    const g = chain({
+      dataset: { name: 'xor-corners', batchSize: 1, normalize: false },
+      layers: [{ type: 'dense', units: 2, init: 'zeros' }, { type: 'activation', kind: 'sigmoid' }, { type: 'dense', units: 1, init: 'zeros' }],
+      loss: 'binary-cross-entropy', optimizer: { kind: 'sgd' },
+    })
+    const warned = validate(g).problems.filter((p) => /stay identical/.test(p.message)).map((p) => p.block)
+    expect(warned).toEqual(['dense-1'])
   })
 })

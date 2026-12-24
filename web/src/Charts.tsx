@@ -80,8 +80,8 @@ export function Boundary({ session, labelled, running }: { session: Session; lab
   )
 }
 
-export function LossChart({ measurements, now }: { measurements: readonly Measurement[]; now: Measurement }) {
-  const W = 520
+export function LossChart({ measurements, now, width = 520 }: { measurements: readonly Measurement[]; now: Measurement; width?: number }) {
+  const W = width
   const H = 180
   const left = 34
   const bottom = 22

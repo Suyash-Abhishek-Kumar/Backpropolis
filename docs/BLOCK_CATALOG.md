@@ -67,6 +67,7 @@ A dense layer is matrix multiply + add. Softmax is exp, sum and divide. Attentio
 | ReLU | Default for hidden layers | **V1** |
 | Sigmoid | Squashes to 0..1; gates and binary output | **V1** |
 | Tanh | Squashes to -1..1 | **V1** |
+| Step | 0 or 1, as in the original perceptron. Passes no gradient back, so it can't be trained; for hand-set weights | **V1** |
 | Softmax | Turns scores into probabilities | **V1** |
 | Leaky ReLU, ELU | Avoid "dead" ReLU units | V2 |
 | GELU, SiLU/Swish | Common in transformers | V3 |
@@ -222,7 +223,7 @@ Everything marked **V1** fits into eight blocks, because many items are settings
 |---|---|---|---|---|
 | 1 | **Dataset** | none | `x`, `target` | which dataset, samples, noise, split, batch size, normalize, seed |
 | 2 | **Dense** | `x` | `y` | units, bias, initialization |
-| 3 | **Activation** | `x` | `y` | ReLU, sigmoid, tanh |
+| 3 | **Activation** | `x` | `y` | ReLU, sigmoid, tanh, step |
 | 4 | **Dropout** | `x` | `y` | drop rate |
 | 5 | **Softmax** | scores | probabilities | none |
 | 6 | **Loss** | `prediction`, `target` | `loss` | MSE, binary cross-entropy, cross-entropy |

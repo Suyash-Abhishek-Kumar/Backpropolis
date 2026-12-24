@@ -1,4 +1,4 @@
-import type { BlockOf } from './graph/types'
+import type { ActivationSettings, BlockOf } from './graph/types'
 import type { DenseLayout } from './engine/network'
 import type { Session } from './engine/session'
 
@@ -7,7 +7,7 @@ export type LayerView = {
   title: string
   layout: DenseLayout
   /** Which function bends the sums, if any. */
-  bend: 'relu' | 'sigmoid' | 'tanh' | null
+  bend: ActivationSettings['kind'] | null
   isOutput: boolean
   /** The numbers below are for one example: the first in the batch. */
   inputs: Float64Array

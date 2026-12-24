@@ -115,7 +115,11 @@ export function validate(graph: Graph): Validation {
       const x = input('x')
       if (x?.kind !== 'values') continue
       const size = b.type === 'dense' ? b.settings.units : x.size
-      if (b.type === 'dense') parameters += (x.size + (b.settings.bias ? 1 : 0)) * size
+      if (b.type === 'dense') {
+        parameters += (x.size + (b.settings.bias ? 1 : 0)) * size
+        const message = manualProblem(b, x.size)
+        if (message) error(message, { block: b.id })
+      }
       shapes.set(pinKey(b.id, 'y'), { kind: 'values', size })
     }
   }
@@ -134,11 +138,26 @@ export function validate(graph: Graph): Validation {
     if (loss.settings.kind === 'cross-entropy' && before?.type === 'softmax') {
       warn('Cross-entropy already applies softmax. Doing it twice still runs, but usually learns poorly.', { block: loss.id })
     }
+    if (loss.settings.kind !== 'mse' && before?.type === 'activation' && before.settings.kind === 'relu') {
+      warn("ReLU right before the loss can't say \"no\": it never goes below 0. Once it gives 0 for every example, no gradient gets back and training stops for good. Remove it: the loss turns scores into probabilities itself.", { block: before.id })
+    }
     if (loss.settings.kind === 'binary-cross-entropy' && before?.type === 'activation' && before.settings.kind === 'sigmoid') {
       warn('Binary cross-entropy already applies sigmoid. Doing it twice still runs, but usually learns poorly.', { block: loss.id })
     }
     const trained = new Set<string>()
     for (let b = before; b && !trained.has(b.id); b = sourceOf(b.id, 'x')) trained.add(b.id)
+    // All-zero starts make every neuron of a hidden layer identical, forever.
+    for (const b of count('dense') as BlockOf<'dense'>[]) {
+      if (b.settings.init === 'zeros' && b.settings.units > 1 && b.id !== before?.id && trained.has(b.id)) {
+        warn(`All ${b.settings.units} neurons start with the same weights, so they get the same gradients and stay identical: it works like a single neuron. Pick random starting weights to break the tie.`, { block: b.id })
+      }
+    }
+    for (const b of trained) {
+      const block = blocks.get(b)!
+      if (block.type === 'activation' && block.settings.kind === 'step') {
+        warn("Step is flat on both sides of its jump, so no gradient gets back through it: the Dense blocks before it won't learn. That's fine for weights set by hand.", { block: b })
+      }
+    }
     const dense = count('dense')
     for (const b of dense) {
       if (!trained.has(b.id)) warn("This Dense block doesn't lead to the loss, so it won't learn.", { block: b.id })
@@ -149,10 +168,10 @@ export function validate(graph: Graph): Validation {
   return { ok: !problems.some((p) => p.level === 'error'), problems, order, shapes }
 }
 
-const KIND = { values: 'values', target: 'the right answers', loss: 'the loss' }
+export const KIND = { values: 'values', target: 'the right answers', loss: 'the loss' }
 
 /** Look up a pin without matching built-in names such as "constructor". */
-const own = <V>(pins: Record<string, V>, pin: string) => (Object.hasOwn(pins, pin) ? pins[pin] : undefined)
+export const own = <V>(pins: Record<string, V>, pin: string) => (Object.hasOwn(pins, pin) ? pins[pin] : undefined)
 
 function lossProblem(b: BlockOf<'loss'>, size: number, target: Extract<WireShape, { kind: 'target' }>): string | null {
   const outputs = (n: number) => `${n} value${n === 1 ? '' : 's'}`
@@ -169,6 +188,18 @@ function lossProblem(b: BlockOf<'loss'>, size: number, target: Extract<WireShape
       return size === classes ? null : `There are ${classes} classes, so the prediction needs ${classes} values, one score each. It has ${size}.`
     }
   }
+}
+
+/** Hand-set weights must fit the block: one row per unit, one number per input. */
+function manualProblem(b: BlockOf<'dense'>, inputs: number): string | null {
+  const s = b.settings
+  if (s.init !== 'manual') return null
+  const m = s.manual
+  const fits = !!m && Array.isArray(m.weights) && m.weights.length === s.units &&
+    m.weights.every((row) => Array.isArray(row) && row.length === inputs && row.every(Number.isFinite)) &&
+    (!s.bias || (Array.isArray(m.bias) && m.bias.length === s.units && m.bias.every(Number.isFinite)))
+  if (fits) return null
+  return `The hand-set weights don't fit: this block needs ${s.units} row${s.units === 1 ? '' : 's'} of ${inputs} weight${inputs === 1 ? '' : 's'}${s.bias ? ' and a bias for each unit' : ''}, all numbers.`
 }
 
 function settingProblems(b: Block): string[] {

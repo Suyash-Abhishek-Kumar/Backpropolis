@@ -26,7 +26,7 @@ export const BLOCKS: { [T in BlockType]: Definition<T> } = {
     help: 'A layer of neurons. Every neuron sees every input, with its own weight for each one.',
     inputs: { x: 'values' },
     outputs: { y: 'values' },
-    defaults: { units: 8, bias: true, init: 'xavier' },
+    defaults: { units: 8, bias: true, init: 'xavier', manual: null },
   },
   activation: {
     title: 'Activation',

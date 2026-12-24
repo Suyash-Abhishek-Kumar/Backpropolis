@@ -122,3 +122,9 @@ button.primary:hover { background: #9aebd0; }
 @media (prefers-reduced-motion: reduce) {
   .pulse, .reveal { animation: none; }
 }
+
+.topbar { display: flex; align-items: center; gap: 6px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.topbar h1 { margin-right: 18px; }
+.topbar a { color: var(--dim); text-decoration: none; padding: 4px 12px; border-radius: 6px; }
+.topbar a:hover { color: var(--text); background: #2a2f38; }
+.topbar a[aria-current='page'] { color: var(--text); background: #2a2f38; box-shadow: inset 0 -2px 0 var(--accent); }

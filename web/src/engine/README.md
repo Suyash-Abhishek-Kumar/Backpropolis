@@ -10,6 +10,9 @@ Plain TypeScript with no libraries. It can be read top to bottom in this order:
 | `optimizer.ts` | SGD, momentum and Adam: turns gradients into new weights |
 | `snapshots.ts` | Saved weights to rewind to, thinned out when memory runs low |
 | `session.ts` | One training run: step, pause, rewind, change settings, measure |
+| `trainer.ts` | Wraps a session for the sandbox: trains in short bursts and sums up what to draw |
+| `worker.ts` | Runs the trainer in the background, so the page never freezes |
+| `protocol.ts` | The messages the page and the worker send each other |
 
 **How rewind works.** Nothing random is remembered between steps. The batch and the dropout pattern depend only on the seed and the step number, so replaying from a snapshot gives exactly the same weights. Keep it that way: never call `Math.random()` here.
 
