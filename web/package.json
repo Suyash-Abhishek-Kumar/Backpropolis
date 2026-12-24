@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "vitest run"
+    "test": "vitest run src",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@xyflow/react": "^13.1.0",

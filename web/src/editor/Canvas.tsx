@@ -8,9 +8,11 @@ import { BLOCKS } from '../graph/blocks'
 import { addBlock, connect, moveBlock, wireId } from '../graph/edit'
 import type { Block, BlockType, Graph } from '../graph/types'
 import { pinKey, type Problem, type Validation } from '../graph/validate'
-import type { Reading } from '../engine/protocol'
+import type { Picture as PictureData, Reading } from '../engine/protocol'
 import { FAMILY, parametersOf, shapeLabel, summary, title } from './describe'
 import { Bars } from './Inside'
+import { Picture } from '../viz/Picture'
+import { dataSeenBy } from './preview'
 import { useEditor } from './store'
 
 export const DRAG_TYPE = 'application/x-backpropolis-block'
@@ -23,6 +25,8 @@ type BlockData = {
   inputs: Pin[]
   outputs: Pin[]
   reading: Reading | null
+  /** The examples a Probe sees on a Dataset's wire, before anything can train. */
+  points: PictureData | null
 }
 type BlockNode = Node<BlockData, 'block'>
 type WireData = { label: string; problem: string | null }
@@ -37,7 +41,8 @@ function BlockView({ data, selected }: NodeProps<BlockNode>) {
         {level && <span className="flag" title={level === 'error' ? 'Has a problem' : 'Has a warning'}>{level === 'error' ? '✕' : '!'}</span>}
       </div>
       <div className="block-body">
-        {block.type === 'probe' && data.reading ? <Bars reading={data.reading} /> : data.summary}
+        {block.type === 'probe' && data.reading ? <Bars reading={data.reading} />
+          : data.points ? <Picture picture={data.points} view={null} label="The examples on this wire" /> : data.summary}
       </div>
       {(data.inputs.length > 0 || data.outputs.length > 0) && (
         <div className="pins">
@@ -91,6 +96,7 @@ function toNodes(graph: Graph, validation: Validation, selected: string | null, 
     const data: BlockData = {
       block,
       reading: probes[block.id] ?? null,
+      points: block.type === 'probe' && !validation.ok ? dataSeenBy(graph, block.id) : null,
       summary: summary(block, parametersOf(block, graph, validation)),
       level,
       inputs: Object.entries(def.inputs).map(([pin, kind]) => ({
@@ -175,7 +181,7 @@ export function Canvas({ graph, validation, probes }: { graph: Graph; validation
         multiSelectionKeyCode={null}
         selectionKeyCode={null}
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        fitViewOptions={{ padding: '40px', maxZoom: 1 }}
         minZoom={0.25}
         maxZoom={2}
       >

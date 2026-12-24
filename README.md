@@ -4,12 +4,20 @@ Learn how neural networks work by watching one learn, one step at a time.
 
 Backpropolis will be a visual tool for building neural networks from blocks, inspired by Unreal Engine's Blueprints. You'll connect blocks, train the network, pause at any moment, and see the numbers behind every weight.
 
-**Status: early prototype.** The name is a working title. There are two screens so far:
+**Status: early prototype.** There are three screens so far:
 
+- **Questbook:** a map of 19 quests that teach neural networks step by step. The first three can be played.
 - **Sandbox:** build a network by dragging blocks onto a canvas and wiring them up, then train it and watch it learn.
-- **Watch it learn:** step through one small network's training, phase by phase, with every number visible.
+- **Watch it learn:** build a small network neuron by neuron, then step through its training, phase by phase, with every number visible.
 
 ![The sandbox after training a small network to separate two moons](docs/images/sandbox.png)
+
+## The questbook
+
+- The map shows every quest from the start. Finishing one unlocks the next, and dashed ones are optional.
+- Chapter 0 can be played: wire up some data, train a network, then stop inside a single training step.
+- Quests check results, so any solution that works counts. Hints come in three stages.
+- Progress is kept in the browser, and you can save it to a file and open it elsewhere.
 
 ## The sandbox
 
@@ -36,6 +44,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 
 ![A network with two hidden layers after learning to separate two spirals](docs/images/spirals.png)
 
+- Build your own network: up to three hidden layers of eight neurons, each layer with its own activation. The page remembers it.
 - Steps through training in five phases: example, forward, loss, backward, update.
 - Shows live values, weights and gradients on every wire.
 - Explains each phase in plain language, using the real numbers.
@@ -69,6 +78,7 @@ Then open the address it prints, usually http://localhost:5173.
 |---|---|
 | `npm run dev` | Runs the site locally |
 | `npm test` | Checks the maths against PyTorch's answers, plus training and rewind |
+| `npm run test:browser` | Plays chapter 0 in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
 | `npm run build` | Checks types and builds the site into `web/dist` |
 
 To keep Node.js inside the project folder instead of installing it system-wide, see [Development environment](docs/DESIGN.md#development-environment).
@@ -79,7 +89,7 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] Training engine for any network built from the first eight blocks
 - [x] Drag-and-drop editor, with training in the background
 - [ ] Live view of any wire or block (started: probes and looking inside blocks)
-- [ ] Questbook: tutorials and broken networks to fix, plus PyTorch code export
+- [ ] Questbook (started: the map and chapter 0): tutorials and broken networks to fix, plus PyTorch code export
 - [ ] First public web release
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
 

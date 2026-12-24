@@ -334,7 +334,7 @@ Side quests can also be added after release without changing anyone's progress.
 |---|---|---|---|---|
 | 1 | First wire | Tutorial | Connect a Dataset to a Probe and see the dots | none |
 | 2 | Press play | Tutorial | Train a ready-made network and watch the loss fall | 1 |
-| 3 | Step and rewind (final) | Tutorial | Stop in each phase, then go back | 2 |
+| 3 | Step and rewind (final) | Tutorial | Stop in each phase, then go back. Played on the step-through page, because the editor only stops between steps | 2 |
 | 4 | Weighted sum | Concept | Set weights by hand to separate two groups | 3 |
 | 5 | How wrong? | Concept | Change a weight and watch the loss respond | 4 |
 | 6 | Downhill | Concept | Use the gradient to choose which way to move | 5 |
@@ -415,7 +415,7 @@ Quests are data files, so most new ones need no new code. `requires` creates the
 
 ## 8. Web version and app version
 
-**The web version also runs on the student's own computer.** A website can train a network inside the browser using the visitor's CPU, and later their GPU through WebGPU. Nothing is trained on our side, so the site is only static files and can be hosted free on GitHub Pages.
+**The web version also runs on the student's own computer.** A website can train a network inside the browser using the visitor's CPU, and later their GPU through WebGPU. Nothing is trained on our side, so the site is only static files and can be hosted free. GitHub Pages doesn't allow running a business, and a paid practice pack is planned, so the host is Cloudflare Pages.
 
 The app exists because PyTorch is faster for larger networks, can use more memory, and can read local folders.
 
@@ -462,13 +462,13 @@ flowchart TB
 |---|---|---|
 | Language | TypeScript | Catches mistakes early, which matters when AI writes most of the code |
 | Interface | React + Vite | Common and well documented |
-| Node editor | React Flow | Dragging, wires, zoom and selection already done; also draws the quest map |
+| Node editor | React Flow | Dragging, wires, zoom and selection already done. The quest map is plain HTML and SVG, since it never moves |
 | State | Zustand | Small and simple |
 | Charts | Canvas, drawn directly | Fast enough for live updates |
 | Web engine | Our own, in TypeScript | See below |
 | App engine | Python, FastAPI, PyTorch | Python is the language the project owner knows best |
 | Tests | Vitest, Playwright, pytest | Standard for each part |
-| Hosting | GitHub Pages | Free for a public repository |
+| Hosting | Cloudflare Pages | Free, and no ban on commercial use was found in its terms (checked December 2026) |
 
 **Why write our own web engine?** Libraries such as TensorFlow.js and jax-js are built mainly for speed, and their optimizations make it harder to stop and look inside. Our product *is* the inside. With eight blocks, the engine is a small amount of readable code, can pause anywhere, and can give identical replays. It is also a good thing for a student to read. Its limit is speed, so CNNs in V2 may need a WebGPU library behind the same engine interface.
 
@@ -679,4 +679,4 @@ Proposed, and open to change:
 | 9 | Questbook with visible, locked quests | Shows the whole journey and why each step comes first |
 | 10 | Basics are mandatory, extras are side quests | Everyone gets the same base, and nothing inessential blocks progress |
 
-Still to decide: the final name. "Backpropolis" is used until a better one turns up, and should be settled before the public release.
+The name is settled: Backpropolis.

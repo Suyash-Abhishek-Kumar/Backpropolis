@@ -202,7 +202,7 @@ function manualProblem(b: BlockOf<'dense'>, inputs: number): string | null {
   return `The hand-set weights don't fit: this block needs ${s.units} row${s.units === 1 ? '' : 's'} of ${inputs} weight${inputs === 1 ? '' : 's'}${s.bias ? ' and a bias for each unit' : ''}, all numbers.`
 }
 
-function settingProblems(b: Block): string[] {
+export function settingProblems(b: Block): string[] {
   const out: string[] = []
   const whole = (v: number, min: number) => Number.isInteger(v) && v >= min
   switch (b.type) {
