@@ -1,4 +1,5 @@
-import { create } from 'zustand'
+import { createContext, useContext } from 'react'
+import { createStore, useStore } from 'zustand'
 import { fromFile, toFile } from '../graph/file'
 import type { Graph } from '../graph/types'
 import { DEFAULT_STARTER } from './starters'
@@ -25,7 +26,6 @@ type Editor = {
 
 const SAVED = 'backpropolis.sandbox'
 const HISTORY = 200
-let lastMerge: string | undefined
 
 function savedGraph(): Graph {
   try {
@@ -37,40 +37,51 @@ function savedGraph(): Graph {
   return DEFAULT_STARTER.graph()
 }
 
-export const useEditor = create<Editor>()((set, get) => ({
-  graph: savedGraph(),
-  past: [],
-  future: [],
-  selection: null,
-  notice: null,
-  apply: (graph, merge) => {
-    const { graph: old, past } = get()
-    if (graph === old) return
-    const together = merge !== undefined && merge === lastMerge
-    lastMerge = merge
-    set({ graph, past: together ? past : [...past, old].slice(-HISTORY), future: [], notice: null })
-  },
-  undo: () => {
-    const { past, graph, future } = get()
-    if (!past.length) return
-    lastMerge = undefined
-    set({ graph: past.at(-1)!, past: past.slice(0, -1), future: [graph, ...future], notice: null })
-  },
-  redo: () => {
-    const { past, graph, future } = get()
-    if (!future.length) return
-    lastMerge = undefined
-    set({ graph: future[0], past: [...past, graph], future: future.slice(1), notice: null })
-  },
-  select: (selection) => {
-    lastMerge = undefined
-    set({ selection })
-  },
-  notify: (notice) => set({ notice }),
-}))
+/** One network being edited, with its own undo history. */
+export function createEditorStore(graph: Graph) {
+  let lastMerge: string | undefined
+  return createStore<Editor>()((set, get) => ({
+    graph,
+    past: [],
+    future: [],
+    selection: null,
+    notice: null,
+    apply: (graph, merge) => {
+      const { graph: old, past } = get()
+      if (graph === old) return
+      const together = merge !== undefined && merge === lastMerge
+      lastMerge = merge
+      set({ graph, past: together ? past : [...past, old].slice(-HISTORY), future: [], notice: null })
+    },
+    undo: () => {
+      const { past, graph, future } = get()
+      if (!past.length) return
+      lastMerge = undefined
+      set({ graph: past.at(-1)!, past: past.slice(0, -1), future: [graph, ...future], notice: null })
+    },
+    redo: () => {
+      const { past, graph, future } = get()
+      if (!future.length) return
+      lastMerge = undefined
+      set({ graph: future[0], past: [...past, graph], future: future.slice(1), notice: null })
+    },
+    select: (selection) => {
+      lastMerge = undefined
+      set({ selection })
+    },
+    notify: (notice) => set({ notice }),
+  }))
+}
+export type EditorStore = ReturnType<typeof createEditorStore>
+
+export const sandboxStore = createEditorStore(savedGraph())
+
+/** The network the editor on screen is showing: the sandbox's, or a quest's. */
+export const EditorContext = createContext<EditorStore>(sandboxStore)
+export const useEditor = () => useStore(useContext(EditorContext))
 
 // Keep the sandbox between visits.
-useEditor.subscribe((state, previous) => {
+sandboxStore.subscribe((state, previous) => {
   if (state.graph === previous.graph) return
   try {
     localStorage.setItem(SAVED, toFile(state.graph))

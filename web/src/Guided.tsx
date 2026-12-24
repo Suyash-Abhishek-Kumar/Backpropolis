@@ -1,10 +1,12 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Builder } from './Builder'
 import { Boundary, LossChart } from './Charts'
 import { PHASES, Session } from './engine/session'
 import { Inspector, PhaseStory } from './Explain'
+import { loadHidden, sameHidden, saveHidden, type Hidden } from './hidden'
 import { layersOf } from './layers'
 import { NetworkView, type Selection } from './NetworkView'
-import { isSolved, PRESETS } from './presets'
+import { isSolved, PRESETS, type Preset } from './presets'
 
 const SPEEDS = [
   { name: 'Phase by phase', every: 1500, steps: 0 },
@@ -12,23 +14,45 @@ const SPEEDS = [
   { name: 'Fast', every: 30, steps: 5 },
 ]
 
-const FIRST: Selection = { kind: 'wire', layer: 1, from: 0, to: 0 }
+/** The first wire into the second layer, or into the only one. */
+const firstWire = (hidden: readonly Hidden[]): Selection => ({ kind: 'wire', layer: Math.min(1, hidden.length), from: 0, to: 0 })
 
-export function Guided() {
-  const [presetId, setPresetId] = useState(PRESETS[0].id)
-  const preset = PRESETS.find((p) => p.id === presetId)!
+const SUGGESTED = { preset: PRESETS[0], hidden: PRESETS[0].hidden }
+
+/** The network from the last visit, if there was one. */
+function lastVisit(): { preset: Preset; hidden: Hidden[] } {
+  const saved = loadHidden()
+  const preset = PRESETS.find((p) => p.id === saved?.problem)
+  return saved && preset ? { preset, hidden: saved.hidden } : SUGGESTED
+}
+
+/** Where the student is in training. */
+export type Moment = { step: number; phase: number; playing: boolean; /** A new run, rather than a move in this one. */ restarted: boolean }
+
+/** `card` and `onMoment` are for quests played on this page. */
+export function Guided({ card, onMoment }: { card?: ReactNode; onMoment?: (moment: Moment) => void }) {
+  // Quests always start from the same network, and leave the student's own alone.
+  const quest = !!card
+  const [{ preset, hidden }, setDesign] = useState(() => (quest ? SUGGESTED : lastVisit()))
   const sessionRef = useRef<Session>(null)
-  sessionRef.current ??= new Session(PRESETS[0].graph(PRESETS[0].firstSeed))
+  sessionRef.current ??= new Session(preset.graph(preset.firstSeed, hidden))
   const session = sessionRef.current
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(0)
-  const [selected, setSelected] = useState<Selection>(FIRST)
+  const [selected, setSelected] = useState<Selection>(() => firstWire(hidden))
   const running = playing && SPEEDS[speed].steps > 0
   const solved = isSolved(session)
   const layers = layersOf(session)
   const rate = session.liveRate
   const right = session.measured.validation?.accuracy
+
+  const { step, phase } = session
+  const reported = useRef(session)
+  useEffect(() => {
+    onMoment?.({ step, phase, playing, restarted: reported.current !== session })
+    reported.current = session
+  }, [onMoment, session, step, phase, playing])
 
   useEffect(() => {
     if (!playing) return
@@ -57,17 +81,26 @@ export function Guided() {
   }
   const restart = (seed: number) =>
     move(() => {
-      const next = new Session(preset.graph(seed))
+      const next = new Session(preset.graph(seed, hidden))
       next.change({ learningRate: rate })
       sessionRef.current = next
     })
-  const open = (id: string) =>
+  const suggested = sameHidden(hidden, preset.hidden)
+  const build = (next: Preset, layers: Hidden[]) =>
     move(() => {
-      setPresetId(id)
-      setSelected(FIRST)
-      const next = PRESETS.find((p) => p.id === id)!
-      sessionRef.current = new Session(next.graph(next.firstSeed))
+      const fresh = new Session(next.graph(next.firstSeed, layers))
+      // Reshaping the network keeps the learning rate. A new problem brings its own.
+      if (next === preset) fresh.change({ learningRate: rate })
+      sessionRef.current = fresh
+      setSelected(firstWire(layers))
+      setDesign({ preset: next, hidden: layers })
+      if (!quest) saveHidden({ problem: next.id, hidden: layers })
     })
+  // A network the student built moves with them to the next problem.
+  const open = (id: string) => {
+    const next = PRESETS.find((p) => p.id === id)!
+    build(next, suggested ? next.hidden : hidden)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -91,7 +124,7 @@ export function Guided() {
       <header>
         <label className="task">
           Problem
-          <select value={presetId} onChange={(e) => open(e.target.value)}>
+          <select value={preset.id} onChange={(e) => open(e.target.value)}>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         </label>
@@ -104,6 +137,7 @@ export function Guided() {
 
       <main>
         <div className="left">
+        {!quest && <Builder hidden={hidden} suggested={suggested} onChange={(next) => build(preset, next)} onReset={() => build(preset, preset.hidden)} />}
         <div className="stage">
           <ol className="phases">
             {PHASES.map((name, i) => (
@@ -145,7 +179,8 @@ export function Guided() {
         <Boundary session={session} labelled={!!preset.labelled} running={running} />
       </div>
         </div>
-        <aside>
+        <aside className={card ? 'with-card' : undefined}>
+          {card}
           <PhaseStory session={session} layers={layers} running={running} />
           <Inspector session={session} layers={layers} selected={selected} running={running} />
         </aside>

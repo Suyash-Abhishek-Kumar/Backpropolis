@@ -38,7 +38,7 @@ export function PhaseStory({ session, layers, running }: Props) {
     </>,
     <>
       <h2>2. Forward</h2>
-      <p>Each neuron multiplies what arrives by the weight on its wire, adds everything up, and bends the result.</p>
+      <p>Each neuron multiplies what arrives by the weight on its wire, adds everything up{layers.some((l) => l.bend && !l.isOutput) ? ', and bends the result' : ''}.</p>
       <p>At the end, the network guesses <b>{num(guess)}</b>.</p>
     </>,
     <>
@@ -114,8 +114,8 @@ export function Inspector({ session, layers, running, selected }: Props & { sele
       layer.isOutput
         ? { label: 'Blame: guess − answer', text: `${num(layer.values[u])} − ${detail.batch.y[0]} = ${num(blame)}`, from: 3 }
         : {
-            label: `Blame: total passed back × slope of ${layer.bend}`,
-            text: `${num(layer.valueBlame[u], 3)} × ${num(layer.valueBlame[u] ? blame / layer.valueBlame[u] : 0)} = ${num(blame, 3)}`, from: 3,
+            label: layer.bend ? `Blame: total passed back × slope of ${layer.bend}` : 'Blame: total passed back',
+            text: !layer.bend ? num(blame, 3) : `${num(layer.valueBlame[u], 3)} × ${num(layer.valueBlame[u] ? blame / layer.valueBlame[u] : 0)} = ${num(blame, 3)}`, from: 3,
           },
       ...average(bias),
       { label: 'New bias', text: nudge(bias), from: UPDATE },

@@ -6,13 +6,15 @@ const MID = [30, 33, 39]
 const CLASS = [[90, 169, 255], [255, 159, 67], [126, 224, 192], [199, 146, 234], [255, 209, 102], [240, 113, 120]]
 const css = (c: number[]) => `rgb(${c.join(',')})`
 
-export function Picture({ picture, view }: { picture: PictureData; view: View | null }) {
-  if (picture.kind === 'plane') return <Plane picture={picture} view={view} />
-  if (picture.kind === 'curve') return <Curve picture={picture} view={view} />
+type Props<K extends PictureData['kind'] = PictureData['kind']> = { picture: Extract<PictureData, { kind: K }>; view: View | null; label?: string }
+
+export function Picture({ picture, view, label }: Props) {
+  if (picture.kind === 'plane') return <Plane picture={picture} view={view} label={label} />
+  if (picture.kind === 'curve') return <Curve picture={picture} view={view} label={label} />
   return null
 }
 
-function Plane({ picture, view }: { picture: Extract<PictureData, { kind: 'plane' }>; view: View | null }) {
+function Plane({ picture, view, label = "The network's guess across the plane, with the training points" }: Props<'plane'>) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { grid, low, span, x, labels } = picture
 
@@ -49,7 +51,7 @@ function Plane({ picture, view }: { picture: Extract<PictureData, { kind: 'plane
   return (
     <div className="plane">
       <canvas ref={ref} width={grid} height={grid} />
-      <svg viewBox="0 0 100 100" role="img" aria-label="The network's guess across the plane, with the training points">
+      <svg viewBox="0 0 100 100" role="img" aria-label={label}>
         {points.map((p, i) => <Mark key={i} {...p} size={size} />)}
       </svg>
     </div>
@@ -66,7 +68,7 @@ function Mark({ cx, cy, label, size }: { cx: number; cy: number; label: number; 
   return <path d={`M${cx} ${cy - s}L${cx + s} ${cy + s * 0.8}L${cx - s} ${cy + s * 0.8}Z`} fill={fill} />
 }
 
-function Curve({ picture, view }: { picture: Extract<PictureData, { kind: 'curve' }>; view: View | null }) {
+function Curve({ picture, view, label = "The training points, and the network's guess as a line" }: Props<'curve'>) {
   const { low, high, steps, x, y } = picture
   const values = view?.values
   const all = [...y, ...(values ?? [])].filter(Number.isFinite)
@@ -77,7 +79,7 @@ function Curve({ picture, view }: { picture: Extract<PictureData, { kind: 'curve
   const line = values && Array.from(values, (v, i) => `${i ? 'L' : 'M'}${px(low + ((high - low) * i) / (steps - 1)).toFixed(2)} ${py(v).toFixed(2)}`).join('')
   return (
     <div className="plane">
-      <svg viewBox="0 0 100 100" role="img" aria-label="The training points, and the network's guess as a line">
+      <svg viewBox="0 0 100 100" role="img" aria-label={label}>
         <rect width="100" height="100" fill={css(MID)} />
         {Array.from(x, (v, i) => <circle key={i} cx={px(v)} cy={py(y[i])} r={1.2} fill={css(CLASS[0])} />)}
         {line && <path d={line} fill="none" stroke={css(CLASS[1])} strokeWidth={1.2} />}

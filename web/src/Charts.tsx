@@ -108,7 +108,7 @@ export function LossChart({ measurements, now, width = 520 }: { measurements: re
         {[0, top / 2, top].map((v) => (
           <g key={v}>
             <line className="gridline" x1={left} x2={W - 10} y1={y(v)} y2={y(v)} />
-            <text className="axis" x={left - 6} y={y(v) + 4} textAnchor="end">{v.toFixed(1)}</text>
+            <text className="axis" x={left - 6} y={y(v) + 4} textAnchor="end">{num(v, v >= 1000 ? 0 : 1)}</text>
           </g>
         ))}
         <text className="axis" x={left} y={H - 4}>0</text>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chain } from './build'
-import { addBlock, changeSettings, connect, emptyGraph, moveBlock, removeBlocks, removeWires, trainingKey } from './edit'
+import { addBlock, changeSettings, connect, emptyGraph, moveBlock, removeBlocks, removeWires, trainingKey, freeSpot } from './edit'
 import { fromFile, toFile } from './file'
 import type { Graph } from './types'
 import { validate } from './validate'
@@ -131,5 +131,15 @@ describe('files', () => {
   it('keeps wiring mistakes for the validator to explain', () => {
     const text = JSON.stringify({ version: 1, seed: 1, blocks: [], wires: [{ from: { block: 'a', pin: 'y' }, to: { block: 'b', pin: 'x' } }] })
     expect(validate(fromFile(text)).problems[0].message).toMatch(/not connected to a block at both ends/)
+  })
+})
+
+describe('finding room for a new block', () => {
+  it('moves right past blocks in the way, and stays put otherwise', () => {
+    const at = (x: number, y: number) => addBlock(emptyGraph(), 'probe', { x, y }).graph
+    expect(freeSpot(emptyGraph(), { x: 5, y: 5 })).toEqual({ x: 5, y: 5 })
+    expect(freeSpot(at(0, 0), { x: 10, y: 10 })).toEqual({ x: 210, y: 10 })
+    expect(freeSpot(addBlock(at(0, 0), 'probe', { x: 300, y: 0 }).graph, { x: 10, y: 10 })).toEqual({ x: 510, y: 10 })
+    expect(freeSpot(at(0, 400), { x: 10, y: 10 })).toEqual({ x: 10, y: 10 })
   })
 })

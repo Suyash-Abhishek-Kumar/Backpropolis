@@ -1,0 +1,100 @@
+a.button { display: inline-block; color: var(--text); background: #2a2f38; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; text-decoration: none; }
+a.button:hover { background: #363c47; }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: #10231d; font-weight: 600; }
+a.button.primary:hover { background: #9aebd0; }
+a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The map */
+.questbook { display: grid; grid-template-columns: minmax(0, 960px) 340px; justify-content: center; gap: 24px; padding: 20px; align-items: start; }
+.quest-map-scroll { overflow-x: auto; }
+.quest-map { position: relative; }
+.quest-map > svg { position: absolute; inset: 0; }
+.chapter-title { position: absolute; left: 44px; }
+.map-later { position: absolute; left: 44px; }
+.quest-line { fill: none; stroke: #4b5361; stroke-width: 2; }
+.quest-line.optional { stroke-dasharray: 5 5; }
+.quest-line.done { stroke: #4f8f7c; }
+.quest-line.on-path { stroke: var(--text); }
+
+.quest-card { position: absolute; display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 14px; background: var(--panel); border: 1.5px solid #4b5361; border-radius: 4px; line-height: 1.3; }
+.quest-card strong { display: block; font-size: 14px; }
+.quest-card span { white-space: nowrap; }
+.quest-kind { font-size: 12px; color: var(--dim); }
+.quest-icon { flex: none; width: 18px; text-align: center; }
+.quest-card.tutorial { border-radius: 29px; padding-inline: 20px; }
+.quest-card.boss { border: 5px double #6b7482; }
+/* A hexagon: clip-path cuts borders off, so the outline is a layer behind. */
+.quest-card.challenge { border-color: transparent; background: none; padding-inline: 20px 8px; gap: 6px; }
+.quest-card.challenge::before, .quest-card.challenge::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%); background: var(--edge, #4b5361); }
+.quest-card.challenge::after { inset: 1.5px 2px; background: var(--panel); }
+.quest-card.challenge { isolation: isolate; }
+.quest-card.optional:not(.challenge) { border-style: dashed; }
+.quest-card.locked, .quest-card.coming { color: #b3bbc7; }
+.quest-card.complete { --edge: #4f8f7c; }
+.quest-card.complete:not(.challenge) { border-color: #4f8f7c; }
+.quest-card.complete .quest-icon, .quest-card.available .quest-icon { color: var(--accent); }
+.quest-card.available { --edge: var(--accent); }
+.quest-card.available:not(.challenge) { border-color: var(--accent); box-shadow: 0 0 16px #7ee0c055; }
+.quest-card.selected { background: #2a2f38; }
+.quest-card.challenge.selected { background: none; }
+.quest-card.challenge.selected::after { background: #2a2f38; }
+.quest-card.on-path { --edge: var(--text); }
+.quest-card.on-path:not(.challenge) { border-color: var(--text); }
+.quest-card:hover:not(:disabled) { background: #2a2f38; }
+.quest-card.challenge:hover:not(:disabled) { background: none; }
+
+.quest-side { display: grid; gap: 12px; grid-template-rows: auto; position: sticky; top: 20px; }
+.quest-details, .progress-panel { display: grid; gap: 10px; justify-items: start; }
+.quest-details h2 { font-size: 20px; }
+.learned { display: grid; gap: 8px; }
+.learned h3, .quest-play h3 { margin: 0; font-size: 15px; }
+
+/* While playing */
+.quest-bar { display: flex; align-items: center; gap: 12px; padding: 10px 20px 0; max-width: 1400px; margin: 0 auto; }
+.quest-play { display: grid; gap: 10px; align-content: start; justify-items: start; border-color: #4f8f7c; }
+.quest-play.passed { border-color: var(--accent); }
+.quest-result { display: grid; gap: 8px; }
+.quest-result:empty { display: none; }
+.goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.goals li { display: flex; gap: 10px; align-items: baseline; }
+.goals .tick { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid #6b7482; border-radius: 4px; font-size: 12px; transform: translateY(3px); }
+.goals .met .tick { background: var(--accent); border-color: var(--accent); color: #10231d; }
+.hints { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--dim); }
+.quest-missing { display: grid; gap: 14px; justify-items: center; padding: 80px 20px; }
+
+@media (max-width: 1000px) {
+  .questbook { grid-template-columns: minmax(0, 1fr); }
+  .quest-side { position: static; grid-row: 1; }
+}
+
+/* One neuron by hand */
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 12px 20px; align-items: start; }
+.bench-main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px 28px; padding: 18px; }
+.bench-plane, .bench-work { display: grid; gap: 12px; align-content: start; }
+.bench-plane .plane { width: 100%; }
+.bench-score { font-size: 20px; text-align: center; }
+.bench-diagram { max-height: 230px; margin: 0; }
+.knobs { display: grid; gap: 10px; }
+.knob { display: grid; grid-template-columns: 74px 1fr 48px; align-items: center; gap: 12px; }
+.knob output { font-variant-numeric: tabular-nums; text-align: right; }
+.bench-sum { grid-column: 1 / -1; display: grid; gap: 8px; justify-items: start; border-top: 1px solid var(--line); padding-top: 16px; }
+.bench-sum .sum { font-family: ui-monospace, monospace; }
+.goals .showed { display: block; margin-top: 2px; color: var(--dim); font-size: 14px; }
+.valley { width: 100%; }
+.tried { fill: #6b7482; }
+.slopes { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.slopes th, .slopes td { text-align: left; padding: 6px 10px 6px 0; font-weight: 400; }
+.slopes thead th { color: var(--dim); font-size: 13px; border-bottom: 1px solid var(--line); }
+.gradient.neg { color: var(--neg); }
+.gradient.pos { color: var(--pos); }
+.bench-feedback { min-height: 3em; }
+.good { color: var(--accent); }
+.bad { color: #ff7b72; }
+@media (max-width: 1100px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .bench > aside { grid-row: 1; }
+  .bench-main { grid-template-columns: minmax(0, 1fr); }
+  .bench-plane .plane { max-width: 340px; margin: 0 auto; }
+}

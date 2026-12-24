@@ -25,6 +25,17 @@ export function addBlock(graph: Graph, type: BlockType, position: Position): { g
   return { graph: { ...graph, blocks: [...graph.blocks, block] }, id }
 }
 
+/** The nearest place to the right, or `from` itself, where a new block covers no other. */
+export function freeSpot(graph: Graph, from: Position): Position {
+  const WIDTH = 210, HEIGHT = 160
+  let { x } = from
+  for (;;) {
+    const inTheWay = graph.blocks.find(({ position: p }) => p && Math.abs(p.x - x) < WIDTH && Math.abs(p.y - from.y) < HEIGHT)
+    if (!inTheWay) return { x, y: from.y }
+    x = inTheWay.position!.x + WIDTH
+  }
+}
+
 /** Removes the blocks and every wire touching them. */
 export function removeBlocks(graph: Graph, ids: readonly string[]): Graph {
   const gone = new Set(ids)

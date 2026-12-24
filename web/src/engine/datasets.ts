@@ -39,6 +39,11 @@ const MAKERS: Record<Exclude<DatasetSettings['name'], 'mnist' | 'xor-corners'>, 
     const side = (bit: number) => (bit ? 1 : -1) * (0.15 + 0.85 * uniform()) + bell() * noise
     return { x: [side(a), side(b)], y: a ^ b }
   },
+  // Two clouds that one straight line can separate, but not through (0, 0).
+  groups: (i, _n, _uniform, bell, noise) => {
+    const one = i & 1
+    return { x: [(one ? 1.4 : 0.3) + bell() * noise, (one ? 0.4 : 1.2) + bell() * noise], y: one }
+  },
   // Class 1 is the inner disc, class 0 the ring around it.
   circles: (i, _n, uniform, bell, noise) => {
     const inside = i & 1

@@ -1,6 +1,7 @@
 import { chain } from './graph/build'
-import type { Graph } from './graph/types'
+import type { Graph, Init } from './graph/types'
 import type { Session } from './engine/session'
+import type { Hidden } from './hidden'
 
 export type Preset = {
   id: string
@@ -12,11 +13,25 @@ export type Preset = {
   rate: { min: number; max: number; step: number }
   /** The random start shown first. About 1 in 10 starts get stuck, so pick one that doesn't. */
   firstSeed: number
-  graph: (seed: number) => Graph
+  /** The hidden layers that suit this problem. */
+  hidden: Hidden[]
+  graph: (seed: number, hidden?: readonly Hidden[]) => Graph
 }
 
-const tanh = { type: 'activation', kind: 'tanh' } as const
-const dense = (units: number) => ({ type: 'dense', units }) as const
+const tanh = (...units: number[]): Hidden[] => units.map((n) => ({ units: n, bend: 'tanh' }))
+
+/** The hidden layers, then one neuron for the guess. */
+function layers(hidden: readonly Hidden[], init?: Init) {
+  return [
+    ...hidden.flatMap(({ units, bend }) => [
+      { type: 'dense', units, init: init ?? (bend === 'relu' ? 'he' : 'xavier') } as const,
+      ...(bend === 'none' ? [] : [{ type: 'activation', kind: bend } as const]),
+    ]),
+    { type: 'dense', units: 1, init: init ?? 'xavier' } as const,
+  ]
+}
+
+const XOR = tanh(3), CIRCLES = tanh(5), MOONS = tanh(6), SPIRALS = tanh(8, 8)
 const adamRate = { min: 0.005, max: 0.3, step: 0.005 }
 
 export const PRESETS: Preset[] = [
@@ -29,11 +44,12 @@ export const PRESETS: Preset[] = [
     firstSeed: 1,
     // Above a rate of about 0.4, learning from one example at a time gets so
     // jumpy that many starts collapse to zero and never recover.
-    graph: (seed) =>
+    hidden: XOR,
+    graph: (seed, hidden = XOR) =>
       chain({
         seed,
         dataset: { name: 'xor-corners', batchSize: 1, normalize: false },
-        layers: [{ ...dense(3), init: 'random' }, tanh, { ...dense(1), init: 'random' }],
+        layers: layers(hidden, 'random'),
         loss: 'binary-cross-entropy',
         optimizer: { kind: 'sgd', learningRate: 0.2 },
       }),
@@ -44,10 +60,11 @@ export const PRESETS: Preset[] = [
     task: 'Tell the inner disc (1) from the ring around it (0)',
     rate: adamRate,
     firstSeed: 1,
-    graph: (seed) =>
+    hidden: CIRCLES,
+    graph: (seed, hidden = CIRCLES) =>
       chain({
         seed, dataset: { name: 'circles', noise: 0.03, samples: 200 },
-        layers: [dense(5), tanh, dense(1)],
+        layers: layers(hidden),
         loss: 'binary-cross-entropy', optimizer: { learningRate: 0.03 },
       }),
   },
@@ -57,10 +74,11 @@ export const PRESETS: Preset[] = [
     task: 'Separate two interleaved half moons',
     rate: adamRate,
     firstSeed: 1,
-    graph: (seed) =>
+    hidden: MOONS,
+    graph: (seed, hidden = MOONS) =>
       chain({
         seed, dataset: { name: 'moons', noise: 0.08, samples: 200 },
-        layers: [dense(6), tanh, dense(1)],
+        layers: layers(hidden),
         loss: 'binary-cross-entropy', optimizer: { learningRate: 0.03 },
       }),
   },
@@ -70,10 +88,11 @@ export const PRESETS: Preset[] = [
     task: 'Untangle two spirals. Hard enough to need two hidden layers',
     rate: adamRate,
     firstSeed: 2,
-    graph: (seed) =>
+    hidden: SPIRALS,
+    graph: (seed, hidden = SPIRALS) =>
       chain({
         seed, dataset: { name: 'spirals', noise: 0.01, samples: 300 },
-        layers: [dense(8), tanh, dense(8), tanh, dense(1)],
+        layers: layers(hidden),
         loss: 'binary-cross-entropy', optimizer: { learningRate: 0.03 },
       }),
   },

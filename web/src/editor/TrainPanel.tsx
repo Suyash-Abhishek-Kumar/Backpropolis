@@ -14,7 +14,11 @@ const SPEEDS: { id: Speed; name: string }[] = [
   { id: 'fast', name: 'Fast' },
 ]
 
-export function TrainPanel({ training, graph, validation }: { training: Training; graph: Graph; validation: Validation }) {
+export function TrainPanel({ training, graph, validation, advice = true }: {
+  training: Training; graph: Graph; validation: Validation
+  /** Say how to fix training that blew up. Off in quests, where that is the puzzle. */
+  advice?: boolean
+}) {
   const [speed, setSpeed] = useState<Speed>('normal')
   const { status, info, phase } = training
   const ready = phase === 'ready' && !training.stale && status !== null
@@ -27,7 +31,7 @@ export function TrainPanel({ training, graph, validation }: { training: Training
   let message: string
   if (!validation.ok) message = `Can't train yet: ${firstError?.message ?? 'the network has a problem.'}`
   else if (phase !== 'ready' || training.stale) message = training.message ?? 'Getting ready…'
-  else if (status?.diverged) message = '✕ Training blew up: the numbers grew too large. Rewind and lower the learning rate.'
+  else if (status?.diverged) message = `✕ Training blew up: the numbers grew too large.${advice ? ' Rewind and lower the learning rate.' : ''}`
   else if (training.message) message = training.message
   else if (now?.validation?.accuracy != null) message = `${pct(now.validation.accuracy)} of unseen examples right`
   else if (now?.validation) message = `Loss on unseen examples: ${num(now.validation.loss, 3)}`

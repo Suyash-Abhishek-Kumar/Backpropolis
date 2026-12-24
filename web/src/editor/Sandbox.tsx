@@ -1,14 +1,15 @@
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { removeBlocks, removeWires, wireId } from '../graph/edit'
 import { fromFile, toFile } from '../graph/file'
-import type { Graph } from '../graph/types'
+import type { BlockType, Graph } from '../graph/types'
 import { validate } from '../graph/validate'
 import { Canvas } from './Canvas'
 import { Inspector, ProblemList } from './Inspector'
 import { Palette } from './Palette'
 import { STARTERS } from './starters'
-import { useEditor } from './store'
+import type { Evidence } from '../quests/check'
+import { EditorContext, useEditor, type EditorStore } from './store'
 import './editor.css'
 import { TrainPanel } from './TrainPanel'
 import { useTraining } from './useTraining'
@@ -23,11 +24,40 @@ export function Sandbox() {
   )
 }
 
-function Editor() {
+type QuestMode = {
+  /** Shown instead of the sandbox's file buttons. */
+  bar: ReactNode
+  /** Shown above the inspector. */
+  card: ReactNode
+  allowedBlocks: readonly BlockType[]
+  training: boolean
+  onProgress: (evidence: Evidence) => void
+}
+
+/** The same editor, limited to what a quest needs. */
+export function QuestEditor({ store, ...quest }: QuestMode & { store: EditorStore }) {
+  return (
+    <EditorContext value={store}>
+      <ReactFlowProvider>
+        <Editor quest={quest} />
+      </ReactFlowProvider>
+    </EditorContext>
+  )
+}
+
+function Editor({ quest }: { quest?: QuestMode }) {
   const { graph, past, future, notice, selection, apply, undo, redo, select, notify } = useEditor()
   const validation = useMemo(() => validate(graph), [graph])
   const training = useTraining(graph, validation.ok)
   const flow = useReactFlow()
+  const showTraining = quest?.training ?? true
+
+  // Tell the quest what has happened. Old results don't count for a new network.
+  const report = quest?.onProgress
+  const { stale, status, measurements } = training
+  useEffect(() => {
+    report?.(stale ? { graph } : { graph, reached: status?.reached, measurements })
+  }, [report, graph, stale, status, measurements])
   const fileInput = useRef<HTMLInputElement>(null)
 
   /** Replace the whole network. Undo brings the old one back. */
@@ -35,7 +65,7 @@ function Editor() {
     apply(next)
     select(null)
     // Wait for the new blocks to be measured before framing them.
-    setTimeout(() => flow.fitView({ padding: 0.2, maxZoom: 1 }), 50)
+    setTimeout(() => flow.fitView({ padding: '40px', maxZoom: 1 }), 50)
   }
 
   const save = () => {
@@ -93,8 +123,9 @@ function Editor() {
   }, [apply, redo, select, undo])
 
   return (
-    <div className="sandbox">
+    <div className={`sandbox ${showTraining ? '' : 'no-training'} ${quest && !quest.allowedBlocks.length ? 'no-palette' : ''}`}>
       <div className="toolbar">
+        {quest ? quest.bar : <>
         <label>
           <span className="dim">New</span>
           <select value="" aria-label="Start from" onChange={(e) => {
@@ -109,6 +140,7 @@ function Editor() {
         <input ref={fileInput} type="file" accept=".json,application/json" hidden
           onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
         <button onClick={save}>Save to file</button>
+        </>}
         <span className="divider" />
         <button onClick={undo} disabled={!past.length} title="Ctrl or ⌘ + Z">Undo</button>
         <button onClick={redo} disabled={!future.length} title="Ctrl or ⌘ + Shift + Z">Redo</button>
@@ -118,11 +150,12 @@ function Editor() {
           </p>
         )}
       </div>
-      <Palette />
+      {(!quest || quest.allowedBlocks.length > 0) && <Palette allowed={quest?.allowedBlocks} />}
       <Canvas graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
       <div className="side">
-        <Inspector graph={graph} validation={validation} peek={training.peek} />
-        {validation.problems.length > 0 && (
+        {quest?.card}
+        {(!quest || selection) && <Inspector graph={graph} validation={validation} peek={training.peek} />}
+        {showTraining && validation.problems.length > 0 && (
           <section className="problems-panel" aria-label="Problems">
             <h2>Problems <span className="dim small">{validation.problems.length}</span></h2>
             <ProblemList problems={validation.problems} onPick={(p) =>
@@ -130,7 +163,7 @@ function Editor() {
           </section>
         )}
       </div>
-      <TrainPanel training={training} graph={graph} validation={validation} />
+      {showTraining && <TrainPanel training={training} graph={graph} validation={validation} advice={!quest} />}
     </div>
   )
 }

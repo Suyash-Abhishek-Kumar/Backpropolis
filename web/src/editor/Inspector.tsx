@@ -215,7 +215,7 @@ function NetworkDetails({ graph, validation }: { graph: Graph; validation: Valid
   return (
     <>
       <h2>Network</h2>
-      <p className="small">{graph.blocks.length} blocks, {graph.wires.length} wires, {parameters.toLocaleString('en')} parameters.</p>
+      <p className="small">{graph.blocks.length} block{graph.blocks.length === 1 ? '' : 's'}, {graph.wires.length} wire{graph.wires.length === 1 ? '' : 's'}, {parameters.toLocaleString('en')} parameters.</p>
       <div className="fields">
         <NumberField label="Random seed" value={graph.seed} step={1}
           onChange={(v) => Number.isInteger(v) && apply({ ...graph, seed: v }, 'seed')} />

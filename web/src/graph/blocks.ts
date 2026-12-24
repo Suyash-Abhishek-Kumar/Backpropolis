@@ -75,6 +75,7 @@ export const BLOCKS: { [T in BlockType]: Definition<T> } = {
 /** What each dataset hands out. */
 export const DATASETS: Record<DatasetName, { title: string; inputs: number; task: Task; size: number }> = {
   'xor-corners': { title: 'XOR, four corners', inputs: 2, task: 'binary', size: 1 },
+  groups: { title: 'Two groups', inputs: 2, task: 'binary', size: 1 },
   xor: { title: 'XOR clouds', inputs: 2, task: 'binary', size: 1 },
   circles: { title: 'Circles', inputs: 2, task: 'binary', size: 1 },
   moons: { title: 'Moons', inputs: 2, task: 'binary', size: 1 },
