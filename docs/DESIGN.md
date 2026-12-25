@@ -369,9 +369,9 @@ Side quests can also be added after release without changing anyone's progress.
 | # | Quest | Type | Task or problem | Needs |
 |---|---|---|---|---|
 | S1 | Rolling downhill | Concept | Add momentum and compare the path it takes | 6 |
-| S2 | Copycats | Challenge | All weights start at zero; hidden weights never move | 9 |
+| S2 | Copycats | Challenge | All weights start at zero; the hidden neurons stay copies of each other | 9 |
 | S3 | Dead neurons | Challenge | ReLU units stuck at zero for every input | 9 |
-| S4 | Squashed twice | Challenge | Softmax wired into cross-entropy; it runs but learns poorly | 14 |
+| S4 | Squashed twice | Challenge | Softmax wired into cross-entropy; every answer is right but the loss stays high | 14 |
 
 ### Locking
 

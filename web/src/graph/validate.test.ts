@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Session } from '../engine/session'
 import { chain } from './build'
 import type { Block, Graph } from './types'
 import { validate } from './validate'
@@ -116,5 +117,26 @@ describe('validate', () => {
     })
     const warned = validate(g).problems.filter((p) => /stay identical/.test(p.message)).map((p) => p.block)
     expect(warned).toEqual(['dense-1'])
+    const last = chain({ dataset: { name: 'blobs' }, layers: [{ type: 'dense', units: 3, init: 'zeros' }, { type: 'softmax' }], loss: 'cross-entropy', optimizer: {} })
+    expect(validate(last).problems.filter((p) => p.block === 'dense-1')).toEqual([])
+  })
+
+  it.each([
+    // What training really does with each start.
+    ['sigmoid', 'zeros', /stay identical/, false],
+    ['relu', 'xavier', /never learns/, false],
+    ['tanh', 'xavier', null, true],
+    ['sigmoid', 'xavier', null, true],
+  ] as const)('warns about zero weights before %s and a %s layer only if training gets stuck', (kind, init, warning, learns) => {
+    const g = chain({
+      dataset: { name: 'circles' }, loss: 'binary-cross-entropy', optimizer: { learningRate: 0.05 },
+      layers: [{ type: 'dense', units: 8, init: 'zeros' }, { type: 'activation', kind }, { type: 'dense', units: 1, init }],
+    })
+    const about = validate(g).problems.filter((p) => p.block === 'dense-1')
+    if (warning) expect(about).toMatchObject([{ message: expect.stringMatching(warning) }])
+    else expect(about).toEqual([])
+    const s = new Session(g)
+    while (s.step < 600) s.nextStep()
+    expect(s.measured.validation!.accuracy! > 0.9).toBe(learns)
   })
 })

@@ -8,7 +8,7 @@ Backpropolis is a visual tool for building neural networks from blocks, inspired
 
 | Page | Address | What it's for |
 |---|---|---|
-| Questbook | `/questbook` | A map of 19 quests that teach neural networks step by step. All 15 main quests can be played; the four optional ones are still to come |
+| Questbook | `/questbook` | A map of 19 quests that teach neural networks step by step. 15 make up the main line and four are optional side quests |
 | A quest | `/questbook/downhill` | Every quest has its own page |
 | Progress | `/progress` | The quests you've finished and what each one taught |
 | Sandbox | `/sandbox` | Carry on with your network, or pick one to start from |

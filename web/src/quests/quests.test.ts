@@ -4,15 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { dataSeenBy } from '../editor/preview'
 import { Session } from '../engine/session'
 import { parseMnist } from '../engine/datasets'
-import { finalTest, layerGradients } from '../engine/trainer'
+import { finalTest, layerGradients, neuronsAwake } from '../engine/trainer'
 import { chain } from '../graph/build'
-import { addBlock, connect } from '../graph/edit'
+import { addBlock, changeSettings, connect } from '../graph/edit'
 import type { BlockOf, Graph } from '../graph/types'
 import { validate } from '../graph/validate'
 import { isMet, updateMet, type Evidence } from './check'
 import { Bench, stepped, type Knobs } from './bench'
 import { LINES, placeOf } from './layout'
 import { fromProgressFile, toProgressFile } from './progress'
+import { distance, furthestPast, HOME, LARGEST_RATE, LOWEST, RATE, read, ring, roll, START as TOP, STEPS } from './rolling'
 import { RIGHT, shifted, softmax, START as SCORES, type Scores } from './softmax'
 import { follow, gradientOf, moved, PATH, START, valueAt } from './trace'
 import { CHAPTERS, pathTo, questById, QUESTS, statusOf } from './quests'
@@ -65,10 +66,10 @@ describe('the quest map', () => {
     expect(status([], 'press-play')).toBe('locked')
     expect(status(['first-wire'], 'press-play')).toBe('available')
     expect(status(['first-wire'], 'first-wire')).toBe('complete')
-    const built = QUESTS.filter((q) => q.play).map((q) => q.id)
-    expect(status(built, 'copycats')).toBe('coming')
-    // Every main quest can be played.
-    expect(QUESTS.filter((q) => !q.optional && !q.play)).toEqual([])
+    expect(status(['follow-the-blame'], 'copycats')).toBe('available')
+    expect(statusOf({ ...questById('copycats')!, play: undefined }, new Set(['follow-the-blame']))).toBe('coming')
+    // Every quest can be played.
+    expect(QUESTS.filter((q) => !q.play)).toEqual([])
   })
 })
 
@@ -348,6 +349,118 @@ describe('Read the digits', () => {
       expect(Math.max(...m.pixels)).toBeLessThan(1 + 1e-9)
     }
   }, 20_000)
+})
+
+describe('Rolling downhill', () => {
+  const { goals } = questById('rolling-downhill')!.play!
+  const met = (i: number, momentum: number) => {
+    const path = roll(momentum)
+    return isMet(goals[i].check, { rolledTo: distance(path[STEPS]), rolledPast: furthestPast(path) })
+  }
+  it('draws the valley the network really has', () => {
+    expect(Math.hypot(...read(LOWEST).gradient)).toBeLessThan(1e-9)
+    for (const spot of ring(0.4)) expect(read(spot).loss).toBeCloseTo(0.4, 10)
+    for (const i of [0, 1]) {
+      const moved = (by: number) => read([TOP[0] + (i ? 0 : by), TOP[1] + (i ? by : 0)]).loss
+      expect((moved(1e-4) - moved(-1e-4)) / 2e-4).toBeCloseTo(read(TOP).gradient[i], 6)
+    }
+  })
+  it('needs momentum for the first goal, and too much of it for the second', () => {
+    const settings = Array.from({ length: 20 }, (_, i) => i * 0.05)
+    const home = settings.filter((m) => met(0, m)).map((m) => m.toFixed(2))
+    expect(home.length).toBeGreaterThanOrEqual(3)
+    expect(home).toContain('0.80')
+    expect(Math.min(...home.map(Number))).toBeGreaterThan(0.5)
+    expect(settings.filter((m) => met(1, m)).map((m) => m.toFixed(2))).toEqual(['0.95'])
+  })
+  it('is fair to plain steps: they use nearly the largest rate they can', () => {
+    expect(RATE).toBeLessThan(LARGEST_RATE)
+    expect(RATE).toBeGreaterThan(LARGEST_RATE * 0.9)
+    // Even at the limit, the slow direction leaves them well outside the circle.
+    expect(distance(roll(0)[STEPS])).toBeGreaterThan(HOME * 5)
+  })
+})
+
+describe('Copycats', () => {
+  const given = (seed: number, change: Record<string, unknown> = {}, id = 'dense-1') => changeSettings({ ...editorQuest('copycats').graph(), seed }, id, change)
+  it.each(SEEDS)('stays stuck as eight copies, whatever the activation, seed %i', (seed) => {
+    expect(solvedAt('copycats', given(seed), 1500)).toBeNull()
+    for (const kind of ['relu', 'tanh']) expect(solvedAt('copycats', given(seed, { kind }, 'activation-2'), 800), kind).toBeNull()
+    expect(solvedAt('copycats', given(seed, { units: 32 }), 800)).toBeNull()
+  })
+  it.each(SEEDS)('passes with random starting weights, seed %i', (seed) => {
+    for (const init of ['xavier', 'he', 'random']) expect(solvedAt('copycats', given(seed, { init }), 800), init).not.toBeNull()
+  })
+  it('really has equal neurons after training', () => {
+    const s = new Session(given(1))
+    while (s.step < 200) s.nextStep()
+    const { weights } = s.network.dense[0]
+    const rows = Array.from({ length: 8 }, (_, u) => Array.from(s.current.slice(weights + u * 2, weights + u * 2 + 2)))
+    expect(Math.abs(rows[0][0])).toBeGreaterThan(0.01)
+    for (const row of rows) expect(row).toEqual(rows[0])
+  })
+})
+
+describe('Dead neurons', () => {
+  const given = (seed: number, change: Record<string, unknown> = {}, id = 'dense-1') => changeSettings({ ...editorQuest('dead-neurons').graph(), seed }, id, change)
+  const awake = (s: Session) => neuronsAwake(s)!
+  it.each(SEEDS)('has six dead neurons that never wake up, seed %i', (seed) => {
+    const s = new Session(given(seed))
+    const dead = () => awake(s).flatMap((share, i) => (share === 0 ? [i + 1] : []))
+    expect(dead()).toEqual([1, 3, 4, 5, 7, 8])
+    while (s.step < 600) s.nextStep()
+    expect(dead()).toEqual(expect.arrayContaining([1, 3, 4, 5, 7, 8]))
+    expect(solvedAt('dead-neurons', given(seed), 1500)).toBeNull()
+  })
+  it.each(SEEDS)('passes once they are awake, seed %i', (seed) => {
+    const { weights } = (given(seed).blocks[1] as BlockOf<'dense'>).settings.manual!
+    const fixes: [Record<string, unknown>, string?][] = [
+      [{ init: 'he' }], [{ init: 'xavier' }], [{ manual: { weights, bias: weights.map(() => 0) } }], [{ kind: 'tanh' }, 'activation-2'],
+    ]
+    for (const [change, id] of fixes) {
+      const graph = given(seed, change, id)
+      const goals = editorQuest('dead-neurons').goals
+      expect(isMet(goals[0].check, { awake: awake(new Session(graph)) })).toBe(true)
+      const s = new Session(graph)
+      while (s.step < 1200 && !isMet(goals[1].check, { graph, measurements: s.measurements })) s.nextStep()
+      expect(s.step, JSON.stringify(change)).toBeLessThan(1200)
+    }
+  })
+})
+
+describe('Squashed twice', () => {
+  const fixed = (seed: number) => {
+    const g = editorQuest('squashed-twice').graph()
+    return {
+      ...g, seed, blocks: g.blocks.filter((b) => b.type !== 'softmax'),
+      wires: g.wires.filter((w) => w.to.block !== 'softmax-4').map((w) => (w.from.block === 'softmax-4' ? { ...w, from: { block: 'dense-3', pin: 'y' } } : w)),
+    }
+  }
+  it.each(SEEDS)('is right but never sure, until the extra softmax goes, seed %i', (seed) => {
+    const { goals, graph } = editorQuest('squashed-twice')
+    const run = (g: Graph, steps: number) => {
+      const s = new Session(g)
+      while (s.step < steps) s.nextStep()
+      return s.measurements
+    }
+    const before = run({ ...graph(), seed }, 1000)
+    expect(isMet(goals[0].check, { graph: graph(), measurements: before })).toBe(true)
+    // The limits named in the hints and the explanation.
+    const surest = softmax([1, 0, 0]).shares[0]
+    expect(surest).toBeCloseTo(0.58, 2)
+    expect(Math.min(...before.map((m) => m.validation!.loss))).toBeGreaterThanOrEqual(-Math.log(surest) - 1e-9)
+    expect(before.at(-1)!.validation!.loss).toBeLessThan(0.57)
+    const after = run(fixed(seed), 100)
+    expect(goals.every((g) => isMet(g.check, { graph: fixed(seed), measurements: after }))).toBe(true)
+  })
+})
+
+it('only leaves warnings out where one would give the answer away', () => {
+  for (const q of QUESTS) {
+    if (q.play?.where !== 'editor') continue
+    const names = validate(q.play.graph()).problems.some((p) => p.level === 'warning')
+    if (names) expect(q.play.quiet, q.id).toBe(true)
+  }
 })
 
 describe('progress', () => {

@@ -77,6 +77,7 @@ export class Trainer {
       view: withView ? this.view() : null,
       probes: withView ? this.probes() : null,
       layers: withView ? layerGradients(this.session) : null,
+      awake: withView ? neuronsAwake(this.session) : null,
       peek: withView && this.inspecting ? this.peek(this.inspecting) : null,
     }
   }
@@ -237,6 +238,22 @@ export function layerGradients({ network, detail }: Session): LayerGradient[] {
     let sum = 0
     for (let i = weights; i < weights + inputs * units; i++) sum += Math.abs(detail.gradients[i])
     return { block, size: sum / (inputs * units) }
+  })
+}
+
+const QUICK = 2000
+
+/** For each neuron of the first Activation block, the share of training examples it gives anything but 0 for. */
+export function neuronsAwake({ graph, network, current, data: { train } }: Session): number[] | null {
+  if (network.parameterCount > QUICK) return null
+  const outputs = network.forward(current, train.x, train.count).outputs
+  const out = graph.blocks.flatMap((b) => (b.type === 'activation' && outputs.get(b.id)) || [])[0]
+  if (!out) return null
+  const units = out.length / train.count
+  return Array.from({ length: units }, (_, u) => {
+    let awake = 0
+    for (let i = u; i < out.length; i += units) if (out[i] !== 0) awake++
+    return awake / train.count
   })
 }
 

@@ -146,10 +146,23 @@ export function validate(graph: Graph): Validation {
     }
     const trained = new Set<string>()
     for (let b = before; b && !trained.has(b.id); b = sourceOf(b.id, 'x')) trained.add(b.id)
-    // All-zero starts make every neuron of a hidden layer identical, forever.
+    // All-zero starts make every neuron of a hidden layer identical, forever, unless the next layer pulls on each
+    // one differently. Even then, ReLU gives 0 for everything and passes nothing back.
+    const later = (id: string) => {
+      const between = [...trained].slice(0, [...trained].indexOf(id)).reverse().map((b) => blocks.get(b)!)
+      const next = between.findIndex((b) => b.type === 'dense')
+      // The last Dense: its neurons answer for different things, so they don't stay identical.
+      if (next < 0) return { zeros: false, relu: false }
+      return {
+        zeros: (between[next] as BlockOf<'dense'>).settings.init === 'zeros',
+        relu: between.slice(0, next).some((b) => b.type === 'activation' && b.settings.kind === 'relu'),
+      }
+    }
     for (const b of count('dense') as BlockOf<'dense'>[]) {
       if (b.settings.init === 'zeros' && b.settings.units > 1 && b.id !== before?.id && trained.has(b.id)) {
-        warn(`All ${b.settings.units} neurons start with the same weights, so they get the same gradients and stay identical: it works like a single neuron. Pick random starting weights to break the tie.`, { block: b.id })
+        const { zeros, relu } = later(b.id)
+        if (zeros) warn(`All ${b.settings.units} neurons start with the same weights, so they get the same gradients and stay identical: it works like a single neuron. Pick random starting weights to break the tie.`, { block: b.id })
+        else if (relu) warn('With all weights at zero, the ReLU after this gives 0 for every example and passes no gradient back, so this block never learns. Pick random starting weights.', { block: b.id })
       }
     }
     for (const b of trained) {
