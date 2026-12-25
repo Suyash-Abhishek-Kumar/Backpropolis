@@ -22,6 +22,11 @@ export type Check =
   // Sharing out probabilities:
   | { kind: 'sure-of-right'; atLeast: number }
   | { kind: 'shifted-scores' }
+  /** At least `count` neurons after the first Activation react to a fair share of the examples. */
+  | { kind: 'neurons-awake'; count: number }
+  // Rolling downhill:
+  | { kind: 'rolled-within'; distance: number }
+  | { kind: 'rolled-past'; by: number }
   // On the one-neuron bench:
   | { kind: 'accuracy'; atLeast: number }
   | { kind: 'loss-near-lowest'; within: number }
@@ -53,6 +58,11 @@ export type Evidence = {
   testAccuracy?: number
   sureOfRight?: number
   shiftedScores?: boolean
+  /** For each neuron, the share of examples it reacts to. */
+  awake?: readonly number[]
+  /** How far from the lowest point the roll ended. */
+  rolledTo?: number
+  rolledPast?: number
   phases?: ReadonlySet<number>
   wentBack?: boolean
   accuracy?: number
@@ -66,6 +76,8 @@ export type Evidence = {
   blameTraced?: boolean
   loweredWithGradient?: boolean
 }
+
+const AWAKE = 0.05
 
 export function isMet(check: Check, e: Evidence): boolean {
   switch (check.kind) {
@@ -113,6 +125,12 @@ export function isMet(check: Check, e: Evidence): boolean {
       return (e.sureOfRight ?? 0) >= check.atLeast
     case 'shifted-scores':
       return !!e.shiftedScores
+    case 'neurons-awake':
+      return (e.awake ?? []).filter((share) => share >= AWAKE).length >= check.count
+    case 'rolled-within':
+      return (e.rolledTo ?? Infinity) <= check.distance
+    case 'rolled-past':
+      return (e.rolledPast ?? 0) >= check.by
     case 'knobs-lowered-loss':
       return (e.knobsLowered ?? 0) >= check.count
     case 'stepped-below':

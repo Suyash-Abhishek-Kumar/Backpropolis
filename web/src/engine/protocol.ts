@@ -53,6 +53,8 @@ export type Status = {
   probes: Record<string, Reading> | null
   /** Every Dense layer from first to last. Null when not refreshed in this message. */
   layers: LayerGradient[] | null
+  /** See `neuronsAwake`. Null when not refreshed, or when the network is too large to check each time. */
+  awake: number[] | null
   /** Inside the inspected block. Null when nothing is inspected or not refreshed. */
   peek: Peek | null
 }

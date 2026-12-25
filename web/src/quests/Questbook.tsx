@@ -19,9 +19,11 @@ const STATUS: Record<QuestStatus, { icon: ReactNode; text: string }> = {
 export function Questbook() {
   const completed = useProgress((s) => s.completed)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [selected, setSelected] = useState(() =>
-    // Coming back from a quest, the next one is already picked.
-    (QUESTS.find((q) => statusOf(q, completed) === 'available') ?? QUESTS.find((q) => statusOf(q, completed) === 'coming') ?? QUESTS[0]).id)
+  const [selected, setSelected] = useState(() => {
+    // Coming back from a quest, the next main one is already picked. Side quests come after those.
+    const ready = QUESTS.filter((q) => statusOf(q, completed) === 'available')
+    return (ready.find((q) => !q.optional) ?? ready[0] ?? QUESTS[0]).id
+  })
   const path = hovered ? pathTo(hovered) : null
   const main = QUESTS.filter((q) => !q.optional)
 

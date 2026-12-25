@@ -8,6 +8,7 @@ import { CodeView } from './CodeView'
 import { Inspector, ProblemList } from './Inspector'
 import { FinalTest } from './FinalTest'
 import { LayerGradients } from './LayerGradients'
+import { NeuronsAwake } from './NeuronsAwake'
 import { Palette } from './Palette'
 import { Brand } from '../site/Frame'
 import { Link } from '../site/router'
@@ -43,6 +44,10 @@ type QuestMode = {
   training: boolean
   /** Show how large each layer's gradient is. */
   gradients?: boolean
+  /** Show how often each hidden neuron reacts. */
+  awake?: boolean
+  /** Leave out warnings, where they would name the fault the student is looking for. */
+  quiet?: boolean
   /** Offer a final test on examples kept aside. */
   finalTest?: boolean
   /** Kinds of block that can't be changed or deleted. */
@@ -63,7 +68,11 @@ export function QuestEditor({ store, ...quest }: QuestMode & { store: EditorStor
 
 function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
   const { graph, past, future, notice, selection, apply, undo, redo, select, notify } = useEditor()
-  const validation = useMemo(() => validate(graph), [graph])
+  const quiet = quest?.quiet
+  const validation = useMemo(() => {
+    const all = validate(graph)
+    return quiet ? { ...all, problems: all.problems.filter((p) => p.level === 'error') } : all
+  }, [graph, quiet])
   const training = useTraining(graph, validation.ok)
   const flow = useReactFlow()
   const showTraining = quest ? quest.training : view === 'train'
@@ -87,10 +96,10 @@ function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
 
   // Tell the quest what has happened. Old results don't count for a new network.
   const report = quest?.onProgress
-  const { stale, status, measurements, tested } = training
+  const { stale, status, measurements, tested, awake } = training
   useEffect(() => {
-    report?.(stale ? { graph } : { graph, reached: status?.reached, measurements, testAccuracy: tested?.accuracy })
-  }, [report, graph, stale, status, measurements, tested])
+    report?.(stale ? { graph } : { graph, reached: status?.reached, measurements, testAccuracy: tested?.accuracy, awake })
+  }, [report, graph, stale, status, measurements, tested, awake])
   // Where the student stopped. Steps that only fly past while dragging don't count.
   const at = status && !status.playing && !stale ? status.step : null
   useEffect(() => {
@@ -170,6 +179,7 @@ function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
         {quest?.card}
         {quest?.gradients && !training.stale && training.layers.length > 0 &&
           <LayerGradients layers={training.layers} />}
+        {quest?.awake && !training.stale && training.awake.length > 0 && <NeuronsAwake shares={training.awake} />}
         {quest?.finalTest && !training.tested && <FinalTest training={training} />}
         {view === 'train'
           // One thing at a time: the results, or the block that was clicked.

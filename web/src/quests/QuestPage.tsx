@@ -5,6 +5,7 @@ import { createEditorStore, sandboxStore } from '../editor/store'
 import { FollowBlame } from './FollowBlame'
 import { ManyAnswers } from './ManyAnswers'
 import { OneNeuron } from './OneNeuron'
+import { RollingDownhill } from './RollingDownhill'
 import { updateMet, type Evidence } from './check'
 import { useProgress } from './progress'
 import { Brand } from '../site/Frame'
@@ -50,6 +51,7 @@ function Playing({ quest, play, startOver }: { quest: Quest; play: Play; startOv
     return <OneNeuron play={play} report={report} bar={bar} passed={passed} card={<QuestCard play={play} met={met} passed={passed} />} />
   }
   if (play.where === 'softmax') return <ManyAnswers report={report} bar={bar} card={<QuestCard play={play} met={met} passed={passed} />} />
+  if (play.where === 'rolling') return <RollingDownhill report={report} bar={bar} card={<QuestCard play={play} met={met} passed={passed} />} />
   if (play.where === 'trace') return <FollowBlame report={report} bar={bar} card={<QuestCard play={play} met={met} passed={passed} />} />
   return play.where === 'editor'
     ? <InEditor play={play} met={met} passed={passed} report={report} bar={bar} />
@@ -72,7 +74,7 @@ function InEditor({ play, met, passed, report, bar }: Inner<'editor'>) {
     go('/sandbox/build')
   }
   return (
-    <QuestEditor store={store} bar={bar} allowedBlocks={play.allowedBlocks} training={play.training} gradients={play.gradients} finalTest={play.finalTest} locked={play.locked} onProgress={report}
+    <QuestEditor store={store} bar={bar} allowedBlocks={play.allowedBlocks} training={play.training} gradients={play.gradients} awake={play.awake} quiet={play.quiet} finalTest={play.finalTest} locked={play.locked} onProgress={report}
       card={<QuestCard play={play} met={met} passed={passed}>
         {play.training && <button onClick={toSandbox}>Copy this network to the sandbox</button>}
       </QuestCard>} />

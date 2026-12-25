@@ -5,6 +5,7 @@ import type { BlockType, Graph } from '../graph/types'
 import { layOut } from '../editor/starters'
 import type { Knobs } from './bench'
 import type { Goal } from './check'
+import { HOME, PAST, STEPS } from './rolling'
 
 export type QuestType = 'tutorial' | 'concept' | 'challenge' | 'boss'
 
@@ -42,6 +43,10 @@ export type Play = {
       training: boolean
       /** Show how large each layer's gradient is. */
       gradients?: boolean
+      /** Show how often each hidden neuron reacts. */
+      awake?: boolean
+      /** Leave out warnings, where they would name the fault the student is looking for. */
+      quiet?: boolean
       /** Offer a final test on examples kept aside. */
       finalTest?: boolean
       /** Kinds of block that can't be changed or deleted. */
@@ -49,6 +54,8 @@ export type Play = {
     }
   /** One example in a tiny network, to follow backwards. */
   | { where: 'trace' }
+  /** Two weights rolling through a long, narrow valley. */
+  | { where: 'rolling' }
   /** Three scores to turn into probabilities. */
   | { where: 'softmax' }
   /** The step-through page, which can stop inside a single step. */
@@ -304,6 +311,33 @@ export const QUESTS: Quest[] = [
   {
     id: 'rolling-downhill', chapter: 1, type: 'concept', title: 'Rolling downhill', requires: ['downhill'], optional: true,
     summary: 'Add momentum and compare the path it takes.',
+    play: {
+      where: 'rolling',
+      story: [
+        'This is the loss for two weights, seen from above. Each ring joins places with the same loss, like height lines on a hiking map. The cross marks the lowest point.',
+        "Input 2 has much smaller numbers than input 1, which stretches the valley: steep across, almost flat along. Plain steps only look at the slope under them. Momentum also keeps part of the last step, like a heavy ball. How much should it keep?",
+      ],
+      goals: [
+        {
+          text: `Finish inside the circle around the lowest point, within ${STEPS} steps`, check: { kind: 'rolled-within', distance: HOME },
+          showed: 'The start and the learning rate were the same for both. Only the momentum was different.',
+        },
+        {
+          text: 'Now overdo it: roll past the lowest point and beyond the dashed line', check: { kind: 'rolled-past', by: PAST },
+          showed: 'Too much momentum has a price. It rolls straight past the goal and then has to swing back.',
+        },
+      ],
+      hints: [
+        'Roll once as it is, then watch the two paths. Which one makes more progress along the valley?',
+        'More momentum keeps more of the last step, so it gets further in the same number of steps. Try a value above 0.5, and compare your rolls in the table.',
+        'A momentum of 0.8 finishes in the circle. The highest one, 0.95, rolls far past it.',
+      ],
+      explanation: [
+        'Across the valley, the slope keeps changing direction, so the steps partly cancel out. Along the valley, it always points the same way, so the steps add up. That is how momentum gets there first.',
+        'A larger learning rate would not have helped the plain steps. They already use nearly the largest one they can take here, and with a bit more they would bounce out of the valley.',
+        'You can choose "SGD with momentum" in any Optimizer block. Adam, the one most networks here start with, has momentum built in.',
+      ],
+    },
   },
 
   {
@@ -445,11 +479,83 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'copycats', chapter: 2, type: 'challenge', title: 'Copycats', requires: ['follow-the-blame'], optional: true,
-    summary: 'All weights start at zero, and the hidden ones never move.',
+    summary: 'Eight hidden neurons, all starting at zero, do no better than one.',
+    play: {
+      where: 'editor',
+      story: [
+        'A disc inside a ring. Eight hidden neurons with an activation should be plenty to draw a closed shape around the disc.',
+        'Train it and look at the map. It behaves as if it had far fewer neurons. Find out why, and fix it.',
+      ],
+      goals: [
+        { text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'circles' } },
+      ],
+      hints: [
+        'Train for a while, then click the first Dense block. Compare the numbers of its eight neurons.',
+        'They are all the same. Neurons with equal weights get equal gradients, so they make equal moves and stay copies of each other. More training can\'t separate them.',
+        'Look at "Starting weights" in the first Dense block. Change it from "All zero" to Xavier, then train for about 400 steps.',
+      ],
+      explanation: [
+        'Eight copies of one neuron are no better than one neuron, and one neuron can only draw a straight line. This is called the symmetry problem.',
+        'Random starting weights make every neuron a little different, so each gets its own gradient and finds its own job. That is why nearly every network starts from small random numbers. Biases can safely start at zero.',
+      ],
+      graph: () => layOut(chain({
+        seed: 2, // Here the copies do find their one straight line, so the map shows it.
+        dataset: { name: 'circles', samples: 300, noise: 0.1 },
+        layers: [{ type: 'dense', units: 8, init: 'zeros' }, { type: 'activation', kind: 'sigmoid' }, { type: 'dense', units: 1, init: 'zeros' }],
+        loss: 'binary-cross-entropy',
+        optimizer: { kind: 'adam', learningRate: 0.05 },
+      })),
+      allowedBlocks: [],
+      training: true,
+      quiet: true,
+    },
   },
   {
     id: 'dead-neurons', chapter: 2, type: 'challenge', title: 'Dead neurons', requires: ['follow-the-blame'], optional: true,
     summary: 'Some ReLU units give zero for every input.',
+    play: {
+      where: 'editor',
+      story: [
+        'A disc inside a ring, and a network of the right size. The starting weights are all different, and still it gets stuck.',
+        'The panel below shows how many examples each hidden neuron reacts to, meaning its ReLU gives more than 0. Reacting to only some is normal. Reacting to none is not.',
+      ],
+      goals: [
+        {
+          text: 'Get all 8 hidden neurons to react to some of the examples', check: { kind: 'neurons-awake', count: 8 },
+          showed: 'Now every neuron gets a gradient from some examples, so every neuron can learn.',
+        },
+        { text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'circles' } },
+      ],
+      hints: [
+        'Train for a while. Do the neurons at 0% ever wake up? Now click the first Dense block and compare neuron 1, which is asleep, with neuron 2, which is not.',
+        'Look at the bias. ReLU turns every sum below 0 into 0. A bias of −8 pushes the sum below 0 for every example. There the slope of ReLU is 0 too, so no gradient comes back to repair it.',
+        'In the first Dense block, set "Starting weights" to He, which starts every bias at 0. Then train for about 300 steps.',
+      ],
+      explanation: [
+        'This is called the dying ReLU problem. A dead neuron gives 0 and gets a gradient of 0, so training can never bring it back.',
+        'Here the biases were set badly on purpose. In practice, a learning rate that is too high often does it: one huge step throws the weights so far that the sum is negative for every example. Good starting weights and a lower learning rate keep neurons alive.',
+      ],
+      graph: () => layOut(chain({
+        dataset: { name: 'circles', samples: 300, noise: 0.1 },
+        layers: [
+          {
+            type: 'dense', units: 8, init: 'manual',
+            manual: {
+              weights: [[1, 0.2], [0.3, -1], [-0.8, 0.7], [-0.5, -0.9], [0.9, -0.6], [0.1, 1], [-1, 0.1], [0.6, 0.8]],
+              bias: [-8, 0, -8, -8, -8, 0, -8, -8],
+            },
+          },
+          { type: 'activation', kind: 'relu' },
+          { type: 'dense', units: 1 },
+        ],
+        loss: 'binary-cross-entropy',
+        optimizer: { kind: 'adam', learningRate: 0.03 },
+      })),
+      allowedBlocks: [],
+      training: true,
+      awake: true,
+      quiet: true,
+    },
   },
 
   {
@@ -585,7 +691,40 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'squashed-twice', chapter: 3, type: 'challenge', title: 'Squashed twice', requires: ['many-answers'], optional: true,
-    summary: 'It runs without errors, but learns poorly.',
+    summary: 'Every answer is right, yet the loss refuses to go down.',
+    play: {
+      where: 'editor',
+      story: [
+        'Three groups, three scores, probabilities, cross-entropy: everything from "Many answers" is here. It runs without errors, and it even gets the answers right.',
+        'But watch the loss. For a network that is always right it should head towards 0, and this one gets stuck far above that. What stops it from being sure?',
+      ],
+      goals: [
+        {
+          text: 'Get 95% of unseen examples right', check: { kind: 'unseen-accuracy', atLeast: 0.95, on: 'blobs' },
+          showed: 'It tells the groups apart. Being right is not the problem.',
+        },
+        { text: 'Train for 50 steps or more, and have a loss below 0.2 on unseen examples', check: { kind: 'unseen-loss-after', steps: 50, below: 0.2 } },
+      ],
+      hints: [
+        'Train until the loss stops falling, then click the Loss block and look at its prediction. Click the Softmax block too, and compare it with what comes out there.',
+        'Softmax says almost 100%, but the loss only sees about 58%. The scores must be turned into probabilities a second time on the way.',
+        'Cross-entropy applies softmax itself, so it wants plain scores. Delete the Softmax block, drag a wire from the last Dense to the "prediction" pin of the Loss, and train again.',
+      ],
+      explanation: [
+        'The loss ran softmax on values that were already probabilities. Those lie between 0 and 1, so the second softmax sees scores that differ by 1 at most. With three classes it can never be surer than 58%, and the loss can never go below 0.55.',
+        "PyTorch's CrossEntropyLoss also applies softmax itself, so this is a common bug in real code. Nothing crashes, and the only clue is a loss that stops too early.",
+      ],
+      graph: () => layOut(chain({
+        dataset: { name: 'blobs', samples: 300, noise: 0.1 },
+        layers: [{ type: 'dense', units: 16 }, { type: 'activation', kind: 'relu' }, { type: 'dense', units: 3 }, { type: 'softmax' }],
+        loss: 'cross-entropy',
+        optimizer: { kind: 'adam', learningRate: 0.01 },
+      })),
+      allowedBlocks: [],
+      training: true,
+      quiet: true,
+      locked: ['dataset', 'loss'],
+    },
   },
 ]
 

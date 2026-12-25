@@ -67,7 +67,7 @@
 }
 
 /* One neuron by hand */
-.bench { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 20px; align-items: start; }
+.bench { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 20px; align-items: start; }
 .bench-main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px 28px; padding: 18px; }
 .bench-plane, .bench-work { display: grid; gap: 12px; align-content: start; }
 .bench-plane .plane { width: 100%; }
@@ -126,6 +126,11 @@
 .track { height: 10px; border-radius: 3px; background: var(--bg); overflow: hidden; }
 .track span { display: block; height: 100%; background: var(--accent); }
 
+/* Two columns, so the whole layer fits beside the quest. */
+.neurons-awake dl { grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.neurons-awake dl div { grid-template-columns: 12px 1fr; }
+.neurons-awake dd { grid-template-columns: 1fr 42px; }
+
 /* Many answers */
 .many { display: grid; gap: 18px; padding: 18px; }
 .share { display: grid; grid-template-columns: minmax(80px, 1fr) 58px; gap: 10px; align-items: center; }
@@ -141,3 +146,24 @@
 .mistakes li { display: grid; gap: 2px; justify-items: center; }
 .mistakes span { white-space: nowrap; font-size: 12px; }
 .mistakes canvas { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 4px; }
+
+/* Rolling downhill */
+.rolling { display: grid; gap: 14px; padding: 18px; }
+.hill { width: 100%; border-radius: 6px; background: var(--bg); }
+.hill .axis { font-size: 13px; }
+.hill .ring { fill: var(--accent); fill-opacity: 0.05; stroke: var(--line); }
+.hill .limit { stroke: var(--dim); stroke-dasharray: 5 5; }
+.hill .home { fill: none; stroke: var(--accent); stroke-width: 2; }
+.hill .cross { fill: none; stroke: var(--accent); stroke-width: 2; }
+.hill .path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.plain-path { stroke: var(--neg); }
+.heavy-path { stroke: var(--pos); }
+.plain-ball { fill: var(--neg); }
+.heavy-ball { fill: var(--pos); }
+.rolling-legend { gap: 20px; margin: 0; padding: 0; list-style: none; }
+.rolling-legend li { display: flex; align-items: center; gap: 6px; }
+.rolling-legend i { width: 12px; height: 12px; border-radius: 50%; }
+.plain-key { background: var(--neg); }
+.heavy-key { background: var(--pos); }
+.rolling-controls { gap: 20px; }
+.rolling-controls .knob { flex: 1; }
