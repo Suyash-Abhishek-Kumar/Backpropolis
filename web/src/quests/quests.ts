@@ -42,9 +42,15 @@ export type Play = {
       training: boolean
       /** Show how large each layer's gradient is. */
       gradients?: boolean
+      /** Offer a final test on examples kept aside. */
+      finalTest?: boolean
+      /** Kinds of block that can't be changed or deleted. */
+      locked?: BlockType[]
     }
   /** One example in a tiny network, to follow backwards. */
   | { where: 'trace' }
+  /** Three scores to turn into probabilities. */
+  | { where: 'softmax' }
   /** The step-through page, which can stop inside a single step. */
   | { where: 'step-through' }
   /** One neuron with knobs to turn. The mode decides which controls it has. */
@@ -63,6 +69,20 @@ function fold(graph: Graph): Graph {
   })
   return { ...graph, blocks }
 }
+
+/** Big enough to learn 60 or 75 noisy examples by heart. */
+const memorizer = (seed: number, dataset: { samples: number; noise: number }) => fold(chain({
+  seed,
+  // Few examples to learn from, and plenty to check on, so the unseen result is not down to luck.
+  dataset: { name: 'moons', validation: 0.6, test: 0.1, ...dataset },
+  layers: [
+    { type: 'dense', units: 64 }, { type: 'activation', kind: 'relu' },
+    { type: 'dense', units: 64 }, { type: 'activation', kind: 'relu' },
+    { type: 'dense', units: 1 },
+  ],
+  loss: 'binary-cross-entropy',
+  optimizer: { kind: 'adam', learningRate: 0.01 },
+}))
 
 export const CHAPTERS = [
   { title: 'Boot up', about: 'Using the tool' },
@@ -435,18 +455,133 @@ export const QUESTS: Quest[] = [
   {
     id: 'hold-some-back', chapter: 3, type: 'concept', title: 'Hold some back', requires: ['spiral'],
     summary: 'Compare results on training data and on unseen data.',
+    play: {
+      where: 'editor',
+      story: [
+        'So far you have trusted the result on unseen examples. What do those examples tell you that the training examples can\'t?',
+        'This large network gets only 60 noisy examples to learn from. In the chart, the solid line is the loss on those. The dashed line is the loss on 120 examples it never trains on.',
+      ],
+      goals: [
+        {
+          text: 'Train until it gets every training example right', check: { kind: 'training-accuracy', atLeast: 1 },
+          showed: 'Perfect on what it has seen, but not on what it hasn\'t. Look at where the dashed line went.',
+        },
+        {
+          text: 'Rewind to the moment you would keep, where it was best on unseen examples',
+          check: { kind: 'stopped-at-best', within: 1.1, climbed: 1.5 },
+          showed: 'After this point it was learning the noise, not the pattern.',
+        },
+      ],
+      hints: [
+        'Press Train and keep going, even when the dashed line starts to climb. The status next to the chart shows the score on the training examples.',
+        'The dashed line falls at first and then rises. The best moment is at its lowest point.',
+        'Drag the step slider back until the marker on the chart sits at the lowest part of the dashed line, and let go.',
+      ],
+      explanation: [
+        'Once the easy pattern was learned, the only way to lower the training loss was to memorise the odd examples. That made the network worse on new ones, which is called overfitting.',
+        'Stopping at the best moment is called early stopping. It only works because some examples were held back to check on.',
+      ],
+      graph: () => memorizer(12, { samples: 200, noise: 0.25 }),
+      allowedBlocks: [],
+      training: true,
+      locked: ['dataset'],
+    },
   },
   {
     id: 'memorizer', chapter: 3, type: 'challenge', title: 'The memorizer', requires: ['hold-some-back'],
     summary: 'Perfect on its training data, poor on everything else.',
+    play: {
+      where: 'editor',
+      story: [
+        'This network memorises too. This time, stopping early is not allowed: it has to train for 1,000 steps and still do well on unseen examples.',
+        'You can\'t get more data, so change the network or the way it learns. How do you make memorising harder than finding the pattern? There are several ways.',
+      ],
+      goals: [
+        { text: 'After 1,000 steps, have a loss below 0.5 on unseen examples', check: { kind: 'unseen-loss-after', steps: 1000, below: 0.5 } },
+      ],
+      hints: [
+        'Train it as it is first, on Fast. The gap between the solid and the dashed line is the memorising.',
+        'Memorising takes spare room, large weights, or neurons that rely on each other. Take any one of these away.',
+        'Any of these works: give both large Dense blocks 8 units, or set the Optimizer\'s weight decay to 0.01, or put a Dropout block with 0.5 after each Activation.',
+      ],
+      explanation: [
+        'A smaller network has no room to memorise. Weight decay keeps pulling the weights towards 0, so only useful ones stay large. Dropout silences random neurons, so none can depend on a single partner. All of these are called regularization.',
+        'More data would help as well, and is often the best cure when you can get it.',
+      ],
+      graph: () => memorizer(3, { samples: 250, noise: 0.3 }),
+      allowedBlocks: ['dense', 'activation', 'dropout'],
+      training: true,
+      locked: ['dataset'],
+    },
   },
   {
     id: 'many-answers', chapter: 3, type: 'concept', title: 'Many answers', requires: ['spiral'],
     summary: 'Use softmax to choose between several classes.',
+    play: {
+      where: 'softmax',
+      story: [
+        'Until now there were two classes, so one number was enough. With three, the network gives each class its own score, and softmax turns the scores into probabilities.',
+        'The picture shows a cat, but the network leans towards dog. Move the scores and watch how the 100% is shared out.',
+      ],
+      goals: [
+        {
+          text: 'Make it 90% sure of the right answer', check: { kind: 'sure-of-right', atLeast: 0.9 },
+          showed: 'The probabilities always add up to 100%, so one can only rise if the others fall.',
+        },
+        {
+          text: 'Change all three scores, but end with the same three probabilities', check: { kind: 'shifted-scores' },
+          showed: 'Only the differences between the scores matter, not the scores themselves.',
+        },
+      ],
+      hints: [
+        'Two things make the cat more likely: a higher score for cat, or lower scores for the others.',
+        'For the second goal, look at how far apart the scores are, not at how large they are.',
+        'Set cat to 5 and leave the others. Then lower all three scores by the same amount, such as 1.',
+      ],
+      explanation: [
+        'Softmax raises e to each score, which makes every number positive, and then divides by the total. Adding the same amount to every score multiplies them all equally, so nothing changes.',
+        'The loss for several classes, cross-entropy, is −ln of the right answer\'s probability. In the editor, the Cross-entropy loss applies softmax by itself, so the last Dense block only has to give one score for each class.',
+      ],
+    },
   },
   {
     id: 'read-the-digits', chapter: 3, type: 'boss', title: 'Read the digits', requires: ['memorizer', 'many-answers'], final: true,
     summary: 'Build a network that reads handwritten digits.',
+    play: {
+      where: 'editor',
+      story: [
+        'These are real handwritten digits. Each picture is 28 × 28 pixels, so the network gets 784 numbers and has to choose between ten answers.',
+        'Build it from nothing but the data. When you are happy with it, take the final test: 1,000 digits that nothing in your work has touched.',
+      ],
+      goals: [
+        {
+          text: 'Get 90% of unseen digits right', check: { kind: 'unseen-accuracy', atLeast: 0.9, on: 'mnist' },
+          showed: 'You used this score to make choices, so it is no longer a fair judge. That is what the final test is for.',
+        },
+        { text: 'Score at least 88% on the final test', check: { kind: 'test-accuracy', atLeast: 0.88 } },
+      ],
+      hints: [
+        'The parts are the same as for the spiral. What changes is the number of answers, and with it the last Dense block and the loss.',
+        'Ten classes need ten scores, so the last Dense has 10 units, and the Loss has to be Cross-entropy. One hidden layer is enough if it has plenty of units.',
+        'This works: Dense 64, ReLU, Dense 10, then Loss set to Cross-entropy, then Optimizer with a learning rate of 0.003. Train on Fast for about 400 steps, then take the final test.',
+      ],
+      explanation: [
+        'You built a network that reads handwriting, and tested it honestly. Look at the ones it misread: some would give a person trouble too.',
+        'You know every part of it now: weighted sums, activations, loss, gradients, backpropagation, and how to tell learning from memorising. Much larger networks are built from the same ideas.',
+      ],
+      graph: () => ({
+        version: 1,
+        seed: 1,
+        blocks: layOut(chain({
+          dataset: { name: 'mnist', samples: 5000, batchSize: 32 }, layers: [], loss: 'cross-entropy', optimizer: {},
+        })).blocks.filter((b) => b.type === 'dataset'),
+        wires: [],
+      }),
+      allowedBlocks: ['dense', 'activation', 'dropout', 'loss', 'optimizer', 'probe'],
+      training: true,
+      finalTest: true,
+      locked: ['dataset'],
+    },
   },
   {
     id: 'squashed-twice', chapter: 3, type: 'challenge', title: 'Squashed twice', requires: ['many-answers'], optional: true,

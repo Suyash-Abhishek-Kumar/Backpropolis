@@ -2,7 +2,7 @@
 // the network is. The page sends commands; this sends back short summaries.
 import { fetchMnist, type Mnist } from './datasets'
 import type { FromWorker, Speed, ToWorker } from './protocol'
-import { SPEEDS, Trainer } from './trainer'
+import { finalTest, SPEEDS, Trainer } from './trainer'
 
 let trainer: Trainer | null = null
 let run = 0
@@ -102,6 +102,12 @@ onmessage = (event: MessageEvent<ToWorker>) => {
       case 'change':
         trainer.change(message.settings)
         break
+      case 'test': {
+        stop()
+        const result = finalTest(trainer.session)
+        if (result) send({ type: 'tested', run, result })
+        break
+      }
       case 'inspect':
         trainer.inspecting = message.block
         break

@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { dataSeenBy } from '../editor/preview'
 import { Session } from '../engine/session'
-import { layerGradients } from '../engine/trainer'
+import { parseMnist } from '../engine/datasets'
+import { finalTest, layerGradients } from '../engine/trainer'
 import { chain } from '../graph/build'
 import { addBlock, connect } from '../graph/edit'
 import type { BlockOf, Graph } from '../graph/types'
@@ -10,6 +13,7 @@ import { isMet, updateMet, type Evidence } from './check'
 import { Bench, stepped, type Knobs } from './bench'
 import { LINES, placeOf } from './layout'
 import { fromProgressFile, toProgressFile } from './progress'
+import { RIGHT, shifted, softmax, START as SCORES, type Scores } from './softmax'
 import { follow, gradientOf, moved, PATH, START, valueAt } from './trace'
 import { CHAPTERS, pathTo, questById, QUESTS, statusOf } from './quests'
 
@@ -62,7 +66,9 @@ describe('the quest map', () => {
     expect(status(['first-wire'], 'press-play')).toBe('available')
     expect(status(['first-wire'], 'first-wire')).toBe('complete')
     const built = QUESTS.filter((q) => q.play).map((q) => q.id)
-    expect(status(built, 'hold-some-back')).toBe('coming')
+    expect(status(built, 'copycats')).toBe('coming')
+    // Every main quest can be played.
+    expect(QUESTS.filter((q) => !q.optional && !q.play)).toEqual([])
   })
 })
 
@@ -265,6 +271,83 @@ describe('The spiral', () => {
     expect(solvedAt('spiral', net(seed, 16, 16), 800)).not.toBeNull()
     expect(solvedAt('spiral', net(seed, 8), 1000)).toBeNull()
   })
+})
+
+describe('Hold some back', () => {
+  it('gets everything right in training, and is best on unseen examples well before that', () => {
+    const { goals } = questById('hold-some-back')!.play!
+    const s = new Session(editorQuest('hold-some-back').graph())
+    expect([s.data.train.count, s.data.validation.count]).toEqual([60, 120])
+    const met = (i: number, stoppedAt?: number) => isMet(goals[i].check, { measurements: s.measurements, stoppedAt })
+    while (!met(0) && s.step < 600) {
+      // Pausing early is not enough: nobody can know yet that it was the best moment.
+      if (s.step === 90) expect(met(1, 90)).toBe(false)
+      s.nextStep()
+    }
+    expect(met(0)).toBe(true)
+    const good = Array.from({ length: s.step + 1 }, (_, i) => i).filter((i) => met(1, i))
+    expect(good.length).toBeGreaterThan(s.step / 10)
+    expect(good.length).toBeLessThan(s.step / 2)
+    expect(good).toContain(90)
+    expect(met(1, 0)).toBe(false)
+    expect(met(1, s.step)).toBe(false)
+  })
+})
+
+describe('The memorizer', () => {
+  const given = editorQuest('memorizer').graph()
+  const data = (given.blocks[0] as BlockOf<'dataset'>).settings
+  const net = (units: number, drop: number, weightDecay = 0) => chain({
+    seed: given.seed, dataset: data, loss: 'binary-cross-entropy', optimizer: { learningRate: 0.01, weightDecay },
+    layers: [
+      ...[0, 1].flatMap(() => [
+        { type: 'dense', units } as const, { type: 'activation', kind: 'relu' } as const,
+        ...(drop ? [{ type: 'dropout', rate: drop } as const] : []),
+      ]),
+      { type: 'dense', units: 1 },
+    ],
+  })
+  it('fails as given', () => expect(solvedAt('memorizer', given, 1500)).toBeNull())
+  it.each([
+    ['fewer units', net(8, 0)], ['weight decay', net(64, 0, 0.01)], ['a lot of dropout', net(64, 0.5)], ['the default dropout', net(64, 0.2)],
+  ])('passes with %s', (_, graph) => expect(solvedAt('memorizer', graph, 1050)).not.toBeNull())
+})
+
+describe('Many answers', () => {
+  it('can be solved with the hints', () => {
+    expect(softmax(SCORES).shares.reduce((a, b) => a + b)).toBeCloseTo(1, 12)
+    expect(softmax(SCORES).shares[RIGHT]).toBeLessThan(0.3)
+    const sure: Scores = [5, SCORES[1], SCORES[2]]
+    expect(allMet('many-answers', { sureOfRight: softmax(sure).shares[RIGHT], shiftedScores: true })).toBe(true)
+    expect(shifted(sure, [4, SCORES[1] - 1, SCORES[2] - 1])).toBe(true)
+    expect(shifted(sure, sure)).toBe(false)
+    expect(shifted(sure, [4, SCORES[1] - 1, SCORES[2]])).toBe(false)
+  })
+})
+
+describe('Read the digits', () => {
+  it('passes with the last hint, and the final test shows real mistakes', () => {
+    const { goals, graph: start } = editorQuest('read-the-digits')
+    const dataset = (start().blocks[0] as BlockOf<'dataset'>).settings
+    const graph = chain({
+      seed: 1, dataset, loss: 'cross-entropy', optimizer: { learningRate: 0.003 },
+      layers: [{ type: 'dense', units: 64 }, { type: 'activation', kind: 'relu' }, { type: 'dense', units: 10 }],
+    })
+    const mnist = parseMnist(gunzipSync(readFileSync(new URL('../../public/data/mnist-6000.bin', import.meta.url))))
+    const s = new Session(graph, { mnist })
+    expect(isMet(goals[1].check, { testAccuracy: finalTest(s)!.accuracy })).toBe(false)
+    while (s.step < 400) s.nextStep()
+    expect(isMet(goals[0].check, { graph, measurements: s.measurements })).toBe(true)
+    const { accuracy, mistakes } = finalTest(s)!
+    expect(isMet(goals[1].check, { testAccuracy: accuracy })).toBe(true)
+    expect(mistakes).toHaveLength(8)
+    for (const m of mistakes) {
+      expect(m.guess).not.toBe(m.answer)
+      expect(m.pixels).toHaveLength(784)
+      expect(Math.min(...m.pixels)).toBeGreaterThan(-1e-9)
+      expect(Math.max(...m.pixels)).toBeLessThan(1 + 1e-9)
+    }
+  }, 20_000)
 })
 
 describe('progress', () => {

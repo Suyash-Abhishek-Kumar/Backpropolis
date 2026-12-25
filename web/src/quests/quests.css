@@ -128,3 +128,19 @@ a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); o
 .layer-gradients output { text-align: right; font-variant-numeric: tabular-nums; }
 .track { height: 10px; border-radius: 3px; background: var(--bg); overflow: hidden; }
 .track span { display: block; height: 100%; background: var(--accent); }
+
+/* Many answers */
+.many { display: grid; gap: 18px; padding: 18px; }
+.share { display: grid; grid-template-columns: minmax(80px, 1fr) 58px; gap: 10px; align-items: center; }
+.share .track { position: relative; overflow: visible; }
+.share .track > span { border-radius: 3px; }
+.share .track i { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--text); }
+.share output { text-align: right; }
+.many-table th:last-child { width: 32%; }
+
+/* Final test */
+.final-test { display: grid; gap: 8px; padding: 12px; justify-items: start; }
+.mistakes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mistakes li { display: grid; gap: 2px; justify-items: center; }
+.mistakes span { white-space: nowrap; font-size: 12px; }
+.mistakes canvas { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 4px; }

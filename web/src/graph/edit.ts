@@ -25,8 +25,8 @@ export function addBlock(graph: Graph, type: BlockType, position: Position): { g
   return { graph: { ...graph, blocks: [...graph.blocks, block] }, id }
 }
 
-/** Room for one block and a gap around it. */
-const WIDTH = 210, HEIGHT = 130
+/** Room for one block and a gap around it. A Dataset with a long label is the tallest, at about 150. */
+const WIDTH = 210, HEIGHT = 160
 
 /** The nearest place to the right, or `from` itself, where a new block covers no other. */
 export function freeSpot(graph: Graph, from: Position): Position {

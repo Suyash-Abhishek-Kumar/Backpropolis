@@ -6,6 +6,7 @@ import type { BlockType, Graph } from '../graph/types'
 import { validate } from '../graph/validate'
 import { Canvas } from './Canvas'
 import { Inspector, ProblemList } from './Inspector'
+import { FinalTest } from './FinalTest'
 import { LayerGradients } from './LayerGradients'
 import { Palette } from './Palette'
 import { STARTERS } from './starters'
@@ -34,6 +35,10 @@ type QuestMode = {
   training: boolean
   /** Show how large each layer's gradient is. */
   gradients?: boolean
+  /** Offer a final test on examples kept aside. */
+  finalTest?: boolean
+  /** Kinds of block that can't be changed or deleted. */
+  locked?: readonly BlockType[]
   onProgress: (evidence: Evidence) => void
 }
 
@@ -57,10 +62,17 @@ function Editor({ quest }: { quest?: QuestMode }) {
 
   // Tell the quest what has happened. Old results don't count for a new network.
   const report = quest?.onProgress
-  const { stale, status, measurements } = training
+  const { stale, status, measurements, tested } = training
   useEffect(() => {
-    report?.(stale ? { graph } : { graph, reached: status?.reached, measurements })
-  }, [report, graph, stale, status, measurements])
+    report?.(stale ? { graph } : { graph, reached: status?.reached, measurements, testAccuracy: tested?.accuracy })
+  }, [report, graph, stale, status, measurements, tested])
+  // Where the student stopped. Steps that only fly past while dragging don't count.
+  const at = status && !status.playing && !stale ? status.step : null
+  useEffect(() => {
+    if (!report || at === null) return
+    const timer = setTimeout(() => report({ graph, measurements, stoppedAt: at }), 500)
+    return () => clearTimeout(timer)
+  }, [report, graph, measurements, at])
   const fileInput = useRef<HTMLInputElement>(null)
 
   /** Replace the whole network. Undo brings the old one back. */
@@ -96,13 +108,14 @@ function Editor({ quest }: { quest?: QuestMode }) {
   useEffect(() => inspect(inspected), [inspected]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keys: delete the selection, undo and redo, space to train or pause.
-  const latest = useRef({ graph, selection, training })
-  latest.current = { graph, selection, training }
+  const locked = quest?.locked
+  const latest = useRef({ graph, selection, training, locked })
+  latest.current = { graph, selection, training, locked }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (el.closest('input, select, textarea')) return
-      const { graph, selection, training } = latest.current
+      const { graph, selection, training, locked } = latest.current
       const command = e.metaKey || e.ctrlKey
       if (command && e.key.toLowerCase() === 'z') {
         if (e.shiftKey) redo()
@@ -110,8 +123,11 @@ function Editor({ quest }: { quest?: QuestMode }) {
       } else if (command && e.key.toLowerCase() === 'y') {
         redo()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selection && !command) {
-        if (selection.kind === 'block') apply(removeBlocks(graph, [selection.id]))
-        else apply(removeWires(graph, graph.wires.filter((w) => wireId(w) === selection.id)))
+        if (selection.kind === 'block') {
+          const type = graph.blocks.find((b) => b.id === selection.id)?.type
+          if (type && locked?.includes(type)) return
+          apply(removeBlocks(graph, [selection.id]))
+        } else apply(removeWires(graph, graph.wires.filter((w) => wireId(w) === selection.id)))
         select(null)
       } else if (e.key === ' ' && !el.closest('button') && training.status && training.phase === 'ready' && !training.stale) {
         if (training.status.playing) training.pause()
@@ -156,10 +172,13 @@ function Editor({ quest }: { quest?: QuestMode }) {
       {(!quest || quest.allowedBlocks.length > 0) && <Palette allowed={quest?.allowedBlocks} />}
       <Canvas graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
       <div className="side">
+        {/* Once taken, the test result goes on top, where it can be seen. */}
+        {quest?.finalTest && training.tested && <FinalTest training={training} />}
         {quest?.card}
         {quest?.gradients && !training.stale && training.layers.length > 0 &&
           <LayerGradients layers={training.layers} />}
-        {(!quest || selection) && <Inspector graph={graph} validation={validation} peek={training.peek} />}
+        {quest?.finalTest && !training.tested && <FinalTest training={training} />}
+        {(!quest || selection) && <Inspector graph={graph} validation={validation} peek={training.peek} locked={locked} />}
         {showTraining && validation.problems.length > 0 && (
           <section className="problems-panel" aria-label="Problems">
             <h2>Problems <span className="dim small">{validation.problems.length}</span></h2>

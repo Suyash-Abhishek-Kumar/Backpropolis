@@ -6,7 +6,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 
 **Status: early prototype.** There are three screens so far:
 
-- **Questbook:** a map of 19 quests that teach neural networks step by step. The first eleven can be played.
+- **Questbook:** a map of 19 quests that teach neural networks step by step. All 15 main quests can be played; the four optional ones are still to come.
 - **Sandbox:** build a network by dragging blocks onto a canvas and wiring them up, then train it and watch it learn.
 - **Watch it learn:** build a small network neuron by neuron, then step through its training, phase by phase, with every number visible.
 
@@ -18,6 +18,7 @@ Backpropolis will be a visual tool for building neural networks from blocks, ins
 - Chapter 0 can be played: wire up some data, train a network, then stop inside a single training step.
 - Chapter 1 can be played: set one neuron by hand, watch the loss, walk downhill, then fix a network whose learning rate is too high.
 - Chapter 2 can be played: make a boundary bend, trace a gradient backwards, wake up silent layers, then build a network that separates two spirals.
+- Chapter 3 can be played: spot overfitting, cure it, turn scores into probabilities, then build a network that reads handwritten digits.
 - Quests check results, so any solution that works counts. Hints come in three stages.
 - Progress is kept in the browser, and you can save it to a file and open it elsewhere.
 
@@ -80,7 +81,7 @@ Then open the address it prints, usually http://localhost:5173.
 |---|---|
 | `npm run dev` | Runs the site locally |
 | `npm test` | Checks the maths against PyTorch's answers, plus training and rewind |
-| `npm run test:browser` | Plays chapters 0 to 2 in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
+| `npm run test:browser` | Plays all four chapters in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
 | `npm run build` | Checks types and builds the site into `web/dist` |
 
 To keep Node.js inside the project folder instead of installing it system-wide, see [Development environment](docs/DESIGN.md#development-environment).
@@ -91,7 +92,7 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] Training engine for any network built from the first eight blocks
 - [x] Drag-and-drop editor, with training in the background
 - [ ] Live view of any wire or block (started: probes and looking inside blocks)
-- [ ] Questbook (started: the map and chapters 0 to 2): tutorials and broken networks to fix, plus PyTorch code export
+- [ ] Questbook (started: the map and all 15 main quests): tutorials and broken networks to fix, plus PyTorch code export
 - [ ] First public web release
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
 

@@ -2,7 +2,7 @@
 import { DATASETS } from '../graph/blocks'
 import type { BlockOf, Graph, Task } from '../graph/types'
 import type { Mnist } from './datasets'
-import type { Histogram, Info, LayerGradient, Peek, Picture, Reading, Speed, Status, View } from './protocol'
+import type { Histogram, Info, LayerGradient, Peek, Picture, Reading, Speed, Status, TestResult, View } from './protocol'
 import { Session, type LiveSettings } from './session'
 
 const GRID = 48
@@ -208,6 +208,28 @@ export function inspect(session: Session, id: string): Peek | null {
     }
   }
   return peek
+}
+
+const MISTAKES = 8
+
+/** Null when there is nothing to test on, or no right and wrong. */
+export function finalTest(session: Session): TestResult | null {
+  const { network, current, data: { test, mean, spread } } = session
+  const accuracy = session.evaluate('test')?.accuracy
+  if (accuracy == null) return null
+  const mistakes: TestResult['mistakes'] = []
+  if (test.inputs === 784) {
+    const out = network.forward(current, test.x, test.count).outputs.get(network.prediction)!
+    const size = network.predictionSize
+    for (let i = 0; i < test.count && mistakes.length < MISTAKES; i++) {
+      const scores = out.subarray(i * size, (i + 1) * size)
+      const guess = scores.indexOf(Math.max(...scores))
+      if (guess === test.y[i]) continue
+      const pixels = Array.from(test.x.subarray(i * 784, (i + 1) * 784), (v, k) => v * spread[k] + mean[k])
+      mistakes.push({ pixels, guess, answer: test.y[i] })
+    }
+  }
+  return { step: session.step, accuracy, mistakes }
 }
 
 export function layerGradients({ network, detail }: Session): LayerGradient[] {

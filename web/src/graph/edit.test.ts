@@ -146,6 +146,6 @@ describe('finding room for a new block', () => {
     expect(nearestSpot(emptyGraph(), { x: 5, y: 5 })).toEqual({ x: 5, y: 5 })
     expect(nearestSpot(at(0, 0), { x: 10, y: 10 })).toEqual({ x: 210, y: 10 })
     expect(nearestSpot(at(0, 0), { x: -10, y: 10 })).toEqual({ x: -210, y: 10 })
-    expect(nearestSpot(at(0, 0), { x: 0, y: 100 })).toEqual({ x: 0, y: 130 })
+    expect(nearestSpot(at(0, 0), { x: 0, y: 100 })).toEqual({ x: 0, y: 160 })
   })
 })

@@ -71,7 +71,8 @@ button.danger:hover:not(:disabled) { background: #4a2626; }
 /* Inspector and problems */
 .side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
 .inspector-panel, .problems-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
-.fields { display: grid; gap: 8px; }
+.fields { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.fields:disabled { opacity: 0.6; }
 .fields label { display: grid; gap: 3px; font-size: 13px; color: var(--dim); }
 .fields label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .fields input[type='number'], .fields select { font: inherit; color: var(--text); background: #2a2f38; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; width: 100%; }

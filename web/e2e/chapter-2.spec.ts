@@ -1,14 +1,5 @@
-import { expect, type Page } from '@playwright/test'
-import { parts, test } from './quest'
-
-/** Drags a wire between two pins. Blocks are named by their id. */
-async function wire(page: Page, from: string, to: string) {
-  const pin = (at: string, side: string) => {
-    const [block, name] = at.split('.')
-    return page.locator(`.react-flow__node[data-id="${block}"] .react-flow__handle.${side}[data-handleid="${name}"]`)
-  }
-  await pin(from, 'source').dragTo(pin(to, 'target'))
-}
+import { expect } from '@playwright/test'
+import { parts, test, wire } from './quest'
 
 test('The straight line', async ({ page, quest, shot }) => {
   const { done, train, add } = parts(page)
@@ -57,6 +48,7 @@ test('The silent layers', async ({ page, quest, shot }) => {
   await page.waitForTimeout(1500)
   await shot('d6-silent')
   await expect(done).toHaveCount(0)
+  await page.getByLabel('Speed').selectOption('fast')
   for (const n of [2, 4, 6, 8]) {
     await page.locator(`.react-flow__node[data-id="activation-${n}"] .block-head`).click()
     await page.getByLabel('Function').selectOption('relu')
@@ -88,6 +80,7 @@ test('The spiral', async ({ page, quest, shot }) => {
   await wire(page, 'data.target', 'loss-1.target')
   await wire(page, 'loss-1.loss', 'optimizer-1.loss')
   await shot('d9-spiral-built')
+  await page.getByLabel('Speed').selectOption('fast')
   await train.click()
   await expect(done).toBeVisible({ timeout: 40_000 })
   await shot('d10-spiral-done')

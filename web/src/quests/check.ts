@@ -13,6 +13,15 @@ export type Check =
   | { kind: 'unseen-accuracy'; atLeast: number; on?: DatasetName }
   /** The latest steps, all of them, so a lucky moment while jumping around doesn't pass. */
   | { kind: 'unseen-accuracy-holds'; atLeast: number; steps: number }
+  | { kind: 'training-accuracy'; atLeast: number }
+  /** Rewound to about where the unseen loss was lowest, after watching it climb to `climbed` times that. */
+  | { kind: 'stopped-at-best'; within: number; climbed: number }
+  /** Still good on unseen examples after this many steps, and not just on the way there. */
+  | { kind: 'unseen-loss-after'; steps: number; below: number }
+  | { kind: 'test-accuracy'; atLeast: number }
+  // Sharing out probabilities:
+  | { kind: 'sure-of-right'; atLeast: number }
+  | { kind: 'shifted-scores' }
   // On the one-neuron bench:
   | { kind: 'accuracy'; atLeast: number }
   | { kind: 'loss-near-lowest'; within: number }
@@ -39,6 +48,11 @@ export type Evidence = {
   /** The furthest step trained to. */
   reached?: number
   measurements?: readonly Measurement[]
+  /** The step the student paused or rewound to. */
+  stoppedAt?: number
+  testAccuracy?: number
+  sureOfRight?: number
+  shiftedScores?: boolean
   phases?: ReadonlySet<number>
   wentBack?: boolean
   accuracy?: number
@@ -80,6 +94,25 @@ export function isMet(check: Check, e: Evidence): boolean {
       return (e.lossAboveLowest ?? Infinity) <= check.within
     case 'loss-past-lowest':
       return (e.lossPastLowest ?? 0) >= check.by
+    case 'training-accuracy':
+      return !!e.measurements?.some((m) => m.step > 0 && (m.train.accuracy ?? 0) >= check.atLeast)
+    case 'stopped-at-best': {
+      const seen = (e.measurements ?? []).flatMap((m) => (m.validation ? [{ step: m.step, loss: m.validation.loss }] : []))
+      const here = seen.findLast((m) => m.step <= (e.stoppedAt ?? -1))
+      if (!here) return false
+      const lowest = Math.min(...seen.map((m) => m.loss))
+      return here.loss <= lowest * check.within && seen.some((m) => m.step > here.step && m.loss >= lowest * check.climbed)
+    }
+    case 'unseen-loss-after': {
+      const last = e.measurements?.at(-1)
+      return !!last?.validation && last.step >= check.steps && last.validation.loss < check.below
+    }
+    case 'test-accuracy':
+      return (e.testAccuracy ?? 0) >= check.atLeast
+    case 'sure-of-right':
+      return (e.sureOfRight ?? 0) >= check.atLeast
+    case 'shifted-scores':
+      return !!e.shiftedScores
     case 'knobs-lowered-loss':
       return (e.knobsLowered ?? 0) >= check.count
     case 'stepped-below':

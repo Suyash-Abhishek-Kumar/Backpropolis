@@ -3,7 +3,7 @@ import { expect, test as base, type Page } from '@playwright/test'
 /** The main quests in order. */
 const BEFORE = [
   'first-wire', 'press-play', 'step-and-rewind', 'weighted-sum', 'how-wrong', 'downhill', 'too-much-energy',
-  'straight-line', 'follow-the-blame', 'silent-layers',
+  'straight-line', 'follow-the-blame', 'silent-layers', 'spiral', 'hold-some-back', 'memorizer', 'many-answers',
 ]
 
 /** Starts one quest with everything before it done, so the quests can be tested side by side. */
@@ -34,3 +34,12 @@ export const parts = (page: Page) => ({
   train: page.getByRole('button', { name: 'Train', exact: true }),
   add: (name: string) => page.getByRole('navigation', { name: 'Blocks' }).getByRole('button', { name }).click(),
 })
+
+/** Drags a wire between two pins. Blocks are named by their id. */
+export async function wire(page: Page, from: string, to: string) {
+  const pin = (at: string, side: string) => {
+    const [block, name] = at.split('.')
+    return page.locator(`.react-flow__node[data-id="${block}"] .react-flow__handle.${side}[data-handleid="${name}"]`)
+  }
+  await pin(from, 'source').dragTo(pin(to, 'target'))
+}
