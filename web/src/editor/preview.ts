@@ -19,7 +19,13 @@ export function dataSeenBy(graph: Graph, probe: string): Picture | null {
 // The canvas asks again on every change, such as dragging a block.
 let last: { key: string; picture: Picture } | null = null
 
-function pictureOf(settings: DatasetSettings, seed: number): Picture {
+/** The training examples as a picture, or null when they can't be drawn. */
+export function pictureOf(settings: DatasetSettings, seed: number): Picture | null {
+  if (settings.name === 'mnist' || settingProblems({ id: '', type: 'dataset', settings }).length) return null
+  if (settings.name === 'curve') {
+    const { train } = makeData({ ...settings, normalize: false }, seed)
+    return { kind: 'curve', low: -1.1, high: 1.1, steps: 2, x: Float32Array.from(train.x), y: Float32Array.from(train.y) }
+  }
   const key = JSON.stringify([settings, seed])
   if (last?.key !== key) {
     const { train } = makeData({ ...settings, normalize: false }, seed)

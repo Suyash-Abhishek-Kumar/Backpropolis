@@ -97,7 +97,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
       run.current++
       measurements.current = []
       setState({ phase: 'loading', message: 'Building the network…', info: null, status: null, view: null, probes: {}, layers: [], peek: null, tested: null })
-      send({ type: 'load', run: run.current, graph, mnistUrl: new URL('data/mnist-6000.bin', document.baseURI).href })
+      send({ type: 'load', run: run.current, graph, mnistUrl: new URL(`${import.meta.env.BASE_URL}data/mnist-6000.bin`, location.origin).href })
     }, 200)
     return () => clearTimeout(timer)
   }, [graph, valid])

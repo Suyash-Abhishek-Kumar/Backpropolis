@@ -1,36 +1,62 @@
-import { useEffect, useState } from 'react'
-import { Sandbox } from './editor/Sandbox'
-import { Guided } from './Guided'
-import { Questbook } from './quests/Questbook'
-import { QuestPage } from './quests/QuestPage'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import { About } from './site/About'
+import { Frame } from './site/Frame'
+import { Home } from './site/Home'
+import { pageAt } from './site/pages'
+import { Progress } from './site/Progress'
+import { Link, usePath } from './site/router'
 
-const PAGES = [
-  { id: 'questbook', title: 'Questbook', page: Questbook },
-  { id: 'sandbox', title: 'Sandbox', page: Sandbox },
-  { id: 'guided', title: 'Watch it learn', page: Guided },
-] as const
+const Questbook = lazy(() => import('./quests/Questbook').then((m) => ({ default: m.Questbook })))
+const QuestPage = lazy(() => import('./quests/QuestPage').then((m) => ({ default: m.QuestPage })))
+const Networks = lazy(() => import('./site/Networks').then((m) => ({ default: m.Networks })))
+const Sandbox = lazy(() => import('./editor/Sandbox').then((m) => ({ default: m.Sandbox })))
+const Guided = lazy(() => import('./Guided').then((m) => ({ default: m.Guided })))
 
-const QUEST = '#quest/'
+const QUEST = '/questbook/'
+const VIEWS = { '/sandbox/build': 'build', '/sandbox/train': 'train', '/sandbox/code': 'code' } as const
 
 export function App() {
-  const [hash, setHash] = useState(location.hash)
+  const path = usePath()
+  useEffect(() => { document.title = pageAt(path).title }, [path])
+
+  const view = VIEWS[path as keyof typeof VIEWS]
+  // Build, Train and Code are three views of one network, so training carries on between them.
+  const page = view ? 'editor' : path
+  const top = useRef<HTMLDivElement>(null)
+  const shown = useRef(page)
   useEffect(() => {
-    const onHash = () => setHash(location.hash)
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-  const quest = hash.startsWith(QUEST) ? hash.slice(QUEST.length) : null
-  const page = PAGES.find((p) => `#${p.id}` === hash) ?? PAGES[0]
-  const Page = page.page
+    if (shown.current === page) return
+    shown.current = page
+    window.scrollTo(0, 0)
+    top.current?.focus()
+  }, [page])
+
+  const quest = path.startsWith(QUEST) ? path.slice(QUEST.length) : null
   return (
-    <div className="shell">
-      <nav className="topbar">
-        <h1>Backpropolis</h1>
-        {PAGES.map((p) => (
-          <a key={p.id} href={`#${p.id}`} aria-current={p.id === page.id ? 'page' : undefined}>{p.title}</a>
-        ))}
-      </nav>
-      {quest === null ? <Page /> : <QuestPage key={quest} id={quest} />}
+    <div className="shell" ref={top} tabIndex={-1}>
+      <Suspense fallback={<p className="opening">Opening…</p>}>
+        {view ? <Sandbox view={view} />
+          : quest !== null ? <QuestPage key={quest} id={quest} />
+            : <Frame path={path}>{content(path)}</Frame>}
+      </Suspense>
     </div>
   )
+}
+
+function content(path: string) {
+  switch (path) {
+    case '/': return <Home />
+    case '/questbook': return <Questbook />
+    case '/progress': return <Progress />
+    case '/sandbox': return <Networks />
+    case '/watch': return <Guided />
+    case '/about': return <About />
+    default: return (
+      <main className="wide page">
+        <h1>There is no page here</h1>
+        <p>The address may be mistyped, or the page may have moved.</p>
+        <p><Link className="button primary" to="/">Go to the home page</Link></p>
+      </main>
+    )
+  }
 }

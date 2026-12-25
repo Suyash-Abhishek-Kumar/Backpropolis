@@ -6,7 +6,9 @@ test('a small network can be built neuron by neuron', async ({ page }) => {
   const shot = async (name: string) => {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
   }
-  await page.goto('/#guided')
+  await page.goto('/watch')
+  const setup = page.getByRole('button', { name: 'Change the network' })
+  await setup.click()
   const neurons = page.getByRole('button', { name: /^Neuron h/ })
   const layer = (n: number) => page.getByRole('group', { name: `Hidden layer ${n}` })
   const add = page.getByRole('button', { name: 'Add layer' })
@@ -33,6 +35,7 @@ test('a small network can be built neuron by neuron', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Problem' }).selectOption('spirals')
   await expect(neurons).toHaveCount(24)
   await page.reload()
+  await setup.click()
   await expect(page.getByRole('combobox', { name: 'Problem' })).toHaveValue('spirals')
   await expect(neurons).toHaveCount(24)
 

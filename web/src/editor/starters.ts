@@ -2,7 +2,7 @@ import { chain } from '../graph/build'
 import { emptyGraph } from '../graph/edit'
 import type { Graph } from '../graph/types'
 
-export type Starter = { id: string; title: string; graph: () => Graph }
+export type Starter = { id: string; title: string; about: string; graph: () => Graph }
 
 /** Places a straight network: layers along the top, data, loss and optimizer below. */
 export function layOut(graph: Graph): Graph {
@@ -46,7 +46,8 @@ function xorByHand(): Graph {
 export const STARTERS: Starter[] = [
   {
     id: 'moons',
-    title: 'Moons (two classes)',
+    title: 'Moons',
+    about: 'Two classes, one small hidden layer',
     graph: () => layOut(chain({
       dataset: { name: 'moons', samples: 300, noise: 0.1 },
       layers: [dense(8), relu, dense(1)],
@@ -56,7 +57,8 @@ export const STARTERS: Starter[] = [
   },
   {
     id: 'blobs',
-    title: 'Three blobs (three classes)',
+    title: 'Three blobs',
+    about: 'Three classes, one score for each',
     graph: () => layOut(chain({
       dataset: { name: 'blobs', samples: 300, noise: 0.2 },
       layers: [dense(8), relu, dense(3)],
@@ -66,7 +68,8 @@ export const STARTERS: Starter[] = [
   },
   {
     id: 'curve',
-    title: 'Noisy curve (a number)',
+    title: 'Noisy curve',
+    about: 'Predict a number instead of a class',
     graph: () => layOut(chain({
       dataset: { name: 'curve', samples: 200, noise: 0.1 },
       layers: [dense(16), { type: 'activation', kind: 'tanh' }, dense(1)],
@@ -76,7 +79,8 @@ export const STARTERS: Starter[] = [
   },
   {
     id: 'mnist',
-    title: 'MNIST digits',
+    title: 'Handwritten digits',
+    about: '5,000 small pictures from MNIST',
     graph: () => layOut(chain({
       dataset: { name: 'mnist', samples: 5000, batchSize: 32 },
       layers: [dense(64), relu, dense(10)],
@@ -84,8 +88,8 @@ export const STARTERS: Starter[] = [
       optimizer: { kind: 'adam', learningRate: 0.002 },
     })),
   },
-  { id: 'xor-by-hand', title: 'XOR by hand (step, weights typed in)', graph: xorByHand },
-  { id: 'empty', title: 'Empty canvas', graph: () => emptyGraph() },
+  { id: 'xor-by-hand', title: 'XOR by hand', about: 'Weights typed in, as on paper', graph: xorByHand },
+  { id: 'empty', title: 'Empty canvas', about: 'Only the blocks you add', graph: () => emptyGraph() },
 ]
 
 export const DEFAULT_STARTER = STARTERS[0]

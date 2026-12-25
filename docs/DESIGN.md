@@ -72,13 +72,28 @@ The network has two dense layers and still draws only a straight line between tw
 
 ## 4. The screens
 
-There are three: the **questbook** (the home screen, described in [section 7](#7-the-questbook)), the **editor**, and the **sandbox**, which is the editor without a quest.
+Every screen is a page with its own address and one job, so none of them has to show everything at once.
+
+| Page | Job |
+|---|---|
+| `/` | Show a network learning, and lead to the next quest |
+| `/questbook` | The quest map, described in [section 7](#7-the-questbook) |
+| `/questbook/<quest>` | Play one quest |
+| `/progress` | What has been learned, and moving progress to another browser |
+| `/sandbox` | Pick a network |
+| `/sandbox/build`, `/train`, `/code` | Three views of the same network. Training carries on between them |
+| `/watch` | Step through a small network, phase by phase |
+| `/about` | How it works |
+
+The site menu is on every page except the workspaces (quests and the three sandbox views), which have a slim bar of their own.
 
 ### The editor
 
+The drawing shows every part together. A quest shows its charts only once training has started. In the sandbox, **Build** has the blocks and settings, **Train** has the playback controls and results, and **Code** has the script.
+
 ```text
 +--------------------------------------------------------------------------+
-| [< Questbook]  The straight line          [Graph | Code]     [Hint] [?]  |
+| [< Questbook]  The straight line                  [Start over]  [Undo]  |
 +-----------+------------------------------------------+-------------------+
 | BLOCKS    |                                          | INSPECTOR         |
 |           |                                          |                   |
@@ -101,9 +116,9 @@ There are three: the **questbook** (the home screen, described in [section 7](#7
 - **Centre:** the graph. Wires show shapes and come alive during training.
 - **Right:** settings and live values for the selected block.
 - **Bottom:** playback controls and results.
-- **Code tab:** the same network as PyTorch. Selecting a block highlights its lines.
+- **Code:** the same network as PyTorch. Selecting a block highlights its lines.
 
-The editor needs a laptop-sized screen. On a phone, the site shows a message and a demo.
+The editor needs a laptop-sized screen. On a phone, the editor says so, and the other pages still work.
 
 ### Visual style
 
@@ -111,9 +126,10 @@ Dark, like a game engine's node editor. The interface stays quiet so that the li
 
 | Element | Look |
 |---|---|
-| Canvas | Near-black `#14161A` with a faint grid |
-| Panels and blocks | Dark grey `#1E2127`, thin `#343A44` borders |
-| Text | Off-white `#E6E9EF`; secondary `#9AA4B2` |
+| Canvas | Near-black blue `#10141D` with a faint grid |
+| Panels and blocks | `#191F2B`, thin `#2F394A` borders |
+| Text | Overpass, a typeface based on road signs, to suit the "city" in the name. Off-white `#ECEFF5`; secondary `#A4AFC0` |
+| Chapters | One colour each, like lines on a transit map |
 | Block header | A colour strip per family: data, layers, activations, training, viewing |
 | Values on wires | Blue for negative, orange for positive, brighter for larger |
 | Forward and backward | Pulses travel right for values, left for gradients |
@@ -415,7 +431,7 @@ Quests are data files, so most new ones need no new code. `requires` creates the
 
 ## 8. Web version and app version
 
-**The web version also runs on the student's own computer.** A website can train a network inside the browser using the visitor's CPU, and later their GPU through WebGPU. Nothing is trained on our side, so the site is only static files and can be hosted free. GitHub Pages doesn't allow running a business, and a paid practice pack is planned, so the host is Cloudflare Pages.
+**The web version also runs on the student's own computer.** A website can train a network inside the browser using the visitor's CPU, and later their GPU through WebGPU. Nothing is trained on our side, so the site is only static files and can be hosted free. Nothing is sold, so GitHub Pages is a good fit.
 
 The app exists because PyTorch is faster for larger networks, can use more memory, and can read local folders.
 
@@ -468,7 +484,7 @@ flowchart TB
 | Web engine | Our own, in TypeScript | See below |
 | App engine | Python, FastAPI, PyTorch | Python is the language the project owner knows best |
 | Tests | Vitest, Playwright, pytest | Standard for each part |
-| Hosting | Cloudflare Pages | Free, and no ban on commercial use was found in its terms (checked December 2026) |
+| Hosting | GitHub Pages | Free for a public repository, and publishes by itself after each change to `main` |
 
 **Why write our own web engine?** Libraries such as TensorFlow.js and jax-js are built mainly for speed, and their optimizations make it harder to stop and look inside. Our product *is* the inside. With eight blocks, the engine is a small amount of readable code, can pause anywhere, and can give identical replays. It is also a good thing for a student to read. Its limit is speed, so CNNs in V2 may need a WebGPU library behind the same engine interface.
 
@@ -598,6 +614,7 @@ NeuralNets/
     src/graph/        graph model, block definitions, validator
     src/engine/       engine interface, browser engine, worker
     src/export/       PyTorch code exporter
+    src/site/         addresses, the shared frame, and the pages around the workspaces
     src/editor/       canvas, palette, inspector
     src/viz/          charts, decision boundary, wire animation
     src/quests/       quest files, map, unlocking, checker

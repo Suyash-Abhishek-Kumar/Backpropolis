@@ -19,7 +19,7 @@ export const test = base.extend<{ quest: (title: string, done: number) => Promis
         localStorage.getItem('backpropolis.progress') ?? localStorage.setItem('backpropolis.progress',
           JSON.stringify({ kind: 'backpropolis-progress', version: 1, completed }))
       }, BEFORE.slice(0, done))
-      await page.goto('/')
+      await page.goto('/questbook')
       await expect(page.getByRole('heading', { name: title })).toBeVisible()
       await page.getByRole('link', { name: 'Start' }).click()
       await expect(page.getByRole('list', { name: 'Goals' })).toBeVisible()

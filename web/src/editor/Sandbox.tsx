@@ -1,8 +1,7 @@
-import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { removeBlocks, removeWires, wireId } from '../graph/edit'
-import { fromFile, toFile } from '../graph/file'
-import type { BlockType, Graph } from '../graph/types'
+import type { BlockType } from '../graph/types'
 import { validate } from '../graph/validate'
 import { Canvas } from './Canvas'
 import { CodeView } from './CodeView'
@@ -10,25 +9,33 @@ import { Inspector, ProblemList } from './Inspector'
 import { FinalTest } from './FinalTest'
 import { LayerGradients } from './LayerGradients'
 import { Palette } from './Palette'
-import { STARTERS } from './starters'
+import { Brand } from '../site/Frame'
+import { Link } from '../site/router'
 import type { Evidence } from '../quests/check'
 import { EditorContext, useEditor, type EditorStore } from './store'
 import './editor.css'
-import { TrainPanel } from './TrainPanel'
+import { hasResults, Results, TrainControls } from './TrainPanel'
 import { useTraining } from './useTraining'
 
 const NO_PROBES = {}
 
-export function Sandbox() {
+export type View = 'build' | 'train' | 'code'
+const VIEWS: { id: View; title: string }[] = [
+  { id: 'build', title: 'Build' },
+  { id: 'train', title: 'Train' },
+  { id: 'code', title: 'Code' },
+]
+
+export function Sandbox({ view }: { view: View }) {
   return (
     <ReactFlowProvider>
-      <Editor />
+      <Editor view={view} />
     </ReactFlowProvider>
   )
 }
 
 type QuestMode = {
-  /** Shown instead of the sandbox's file buttons. */
+  /** Shown on the left of the bar. */
   bar: ReactNode
   /** Shown above the inspector. */
   card: ReactNode
@@ -54,13 +61,29 @@ export function QuestEditor({ store, ...quest }: QuestMode & { store: EditorStor
   )
 }
 
-function Editor({ quest }: { quest?: QuestMode }) {
+function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
   const { graph, past, future, notice, selection, apply, undo, redo, select, notify } = useEditor()
   const validation = useMemo(() => validate(graph), [graph])
   const training = useTraining(graph, validation.ok)
   const flow = useReactFlow()
-  const showTraining = quest?.training ?? true
-  const [code, setCode] = useState(false)
+  const showTraining = quest ? quest.training : view === 'train'
+  const code = view === 'code'
+  const palette = quest ? quest.allowedBlocks.length > 0 : view === 'build'
+  // Quests keep the charts away until there is something to see.
+  const charts = !!quest && showTraining && hasResults(training) && training.status!.reached > 0
+
+  // The canvas changes size when training or its charts appear. Once it has, frame the network again.
+  const size = useViewportStore((state) => `${state.width} ${state.height}`)
+  const shape = `${showTraining} ${charts}`
+  const framed = useRef({ shape, size })
+  useEffect(() => {
+    const was = framed.current
+    if (was.shape === shape) was.size = size
+    else if (was.size !== size) {
+      framed.current = { shape, size }
+      void flow.fitView({ padding: '40px', maxZoom: 1 })
+    }
+  }, [shape, size, flow])
 
   // Tell the quest what has happened. Old results don't count for a new network.
   const report = quest?.onProgress
@@ -75,35 +98,6 @@ function Editor({ quest }: { quest?: QuestMode }) {
     const timer = setTimeout(() => report({ graph, measurements, stoppedAt: at }), 500)
     return () => clearTimeout(timer)
   }, [report, graph, measurements, at])
-  const fileInput = useRef<HTMLInputElement>(null)
-
-  /** Replace the whole network. Undo brings the old one back. */
-  const replace = (next: Graph) => {
-    apply(next)
-    select(null)
-    // Wait for the new blocks to be measured before framing them.
-    setTimeout(() => flow.fitView({ padding: '40px', maxZoom: 1 }), 50)
-  }
-
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([toFile(graph)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'network.backpropolis.json'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const open = async (file: File | undefined) => {
-    if (!file) return
-    try {
-      replace(fromFile(await file.text()))
-      notify(`Opened ${file.name}.`)
-    } catch (e) {
-      notify(e instanceof Error ? e.message : String(e))
-    }
-  }
-
   // Ask the worker for the numbers inside the selected block.
   const inspected = selection?.kind === 'block' ? selection.id : null
   const { inspect } = training
@@ -111,13 +105,13 @@ function Editor({ quest }: { quest?: QuestMode }) {
 
   // Keys: delete the selection, undo and redo, space to train or pause.
   const locked = quest?.locked
-  const latest = useRef({ graph, selection, training, locked })
-  latest.current = { graph, selection, training, locked }
+  const latest = useRef({ graph, selection, training, locked, showTraining })
+  latest.current = { graph, selection, training, locked, showTraining }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (el.closest('input, select, textarea')) return
-      const { graph, selection, training, locked } = latest.current
+      const { graph, selection, training, locked, showTraining } = latest.current
       const command = e.metaKey || e.ctrlKey
       if (command && e.key.toLowerCase() === 'z') {
         if (e.shiftKey) redo()
@@ -131,7 +125,7 @@ function Editor({ quest }: { quest?: QuestMode }) {
           apply(removeBlocks(graph, [selection.id]))
         } else apply(removeWires(graph, graph.wires.filter((w) => wireId(w) === selection.id)))
         select(null)
-      } else if (e.key === ' ' && !el.closest('button') && training.status && training.phase === 'ready' && !training.stale) {
+      } else if (e.key === ' ' && showTraining && !el.closest('button, a') && training.status && training.phase === 'ready' && !training.stale) {
         if (training.status.playing) training.pause()
         else if (!training.status.diverged) training.play('normal')
       } else {
@@ -143,39 +137,30 @@ function Editor({ quest }: { quest?: QuestMode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [apply, redo, select, undo])
 
+  const layout = ['sandbox', palette ? 'has-palette' : '', view === 'train' ? 'wide-side' : ''].join(' ')
+  const inspector = <Inspector graph={graph} validation={validation} peek={training.peek} locked={locked} />
   return (
-    <div className={`sandbox ${showTraining ? '' : 'no-training'} ${code || (quest && !quest.allowedBlocks.length) ? 'no-palette' : ''}`}>
-      <div className="toolbar">
+    <div className={layout}>
+      <header className="toolbar">
+        <Brand />
         {quest ? quest.bar : <>
-        <div className="views" role="group" aria-label="View">
-          <button aria-pressed={!code} onClick={() => setCode(false)}>Graph</button>
-          <button aria-pressed={code} onClick={() => setCode(true)}>Code</button>
-        </div>
-        <label>
-          <span className="dim">New</span>
-          <select value="" aria-label="Start from" onChange={(e) => {
-            const starter = STARTERS.find((s) => s.id === e.target.value)
-            if (starter) replace(starter.graph())
-          }}>
-            <option value="" disabled>Start from…</option>
-            {STARTERS.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-          </select>
-        </label>
-        <button onClick={() => fileInput.current?.click()}>Open…</button>
-        <input ref={fileInput} type="file" accept=".json,application/json" hidden
-          onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
-        <button onClick={save}>Save to file</button>
+          <Link className="crumb" to="/sandbox">‹ Networks</Link>
+          <nav className="tabs" aria-label="Your network">
+            {VIEWS.map((v) => <Link key={v.id} to={`/sandbox/${v.id}`} aria-current={v.id === view ? 'page' : undefined}>{v.title}</Link>)}
+          </nav>
         </>}
-        <span className="divider" />
-        <button onClick={undo} disabled={!past.length} title="Ctrl or ⌘ + Z">Undo</button>
-        <button onClick={redo} disabled={!future.length} title="Ctrl or ⌘ + Shift + Z">Redo</button>
+        <span className="history">
+          <button onClick={undo} disabled={!past.length} title="Ctrl or ⌘ + Z">Undo</button>
+          <button onClick={redo} disabled={!future.length} title="Ctrl or ⌘ + Shift + Z">Redo</button>
+        </span>
         {notice && (
           <p className="notice" role="alert">
             {notice} <button className="link" onClick={() => notify(null)} aria-label="Dismiss">✕</button>
           </p>
         )}
-      </div>
-      {!code && (!quest || quest.allowedBlocks.length > 0) && <Palette allowed={quest?.allowedBlocks} />}
+      </header>
+      <p className="small-screen">Building needs a wider screen, such as a laptop's.</p>
+      {palette && <Palette allowed={quest?.allowedBlocks} />}
       {/* The canvas stays in place behind the code, so its zoom and position are kept. */}
       {code && <CodeView graph={graph} validation={validation} />}
       <Canvas hidden={code} graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
@@ -186,8 +171,13 @@ function Editor({ quest }: { quest?: QuestMode }) {
         {quest?.gradients && !training.stale && training.layers.length > 0 &&
           <LayerGradients layers={training.layers} />}
         {quest?.finalTest && !training.tested && <FinalTest training={training} />}
-        {(!quest || selection) && <Inspector graph={graph} validation={validation} peek={training.peek} locked={locked} />}
-        {showTraining && validation.problems.length > 0 && (
+        {view === 'train'
+          // One thing at a time: the results, or the block that was clicked.
+          ? selection
+            ? <><button className="back" onClick={() => select(null)}>‹ Back to the results</button>{inspector}</>
+            : <Results training={training} graph={graph} tall />
+          : (!quest || selection) && inspector}
+        {(showTraining || view) && validation.problems.length > 0 && (
           <section className="problems-panel" aria-label="Problems">
             <h2>Problems <span className="dim small">{validation.problems.length}</span></h2>
             <ProblemList problems={validation.problems} onPick={(p) =>
@@ -195,7 +185,12 @@ function Editor({ quest }: { quest?: QuestMode }) {
           </section>
         )}
       </div>
-      {showTraining && <TrainPanel training={training} graph={graph} validation={validation} advice={!quest} />}
+      {showTraining && (
+        <div className="train">
+          <TrainControls training={training} validation={validation} advice={!quest} />
+          {charts && <Results training={training} graph={graph} />}
+        </div>
+      )}
     </div>
   )
 }

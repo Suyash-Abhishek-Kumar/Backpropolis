@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { asText, toPyTorch } from '../export/pytorch'
 import type { Graph } from '../graph/types'
 import type { Validation } from '../graph/validate'
+import { download } from '../site/download'
 import { useEditor } from './store'
 
 /** The network as a PyTorch script. Lines and blocks point to each other. */
@@ -30,20 +31,12 @@ export function CodeView({ graph, validation }: { graph: Graph; validation: Vali
       notify("The browser didn't allow copying. Download the file instead.")
     }
   }
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'network.py'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
   return (
     <section className="canvas code-view" aria-label="PyTorch code">
       <div className="code-bar">
         <span className="dim small">The same network in PyTorch, as a script you can run. Click a line to see its block's settings.</span>
         <button onClick={() => void copy()}>{copied === text ? 'Copied' : 'Copy'}</button>
-        <button onClick={download}>Download network.py</button>
+        <button onClick={() => download('network.py', text, 'text/x-python')}>Download network.py</button>
       </div>
       <pre ref={page}><code>
         {lines.map(({ text, block }, i) => {

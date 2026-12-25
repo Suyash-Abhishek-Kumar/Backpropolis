@@ -10,12 +10,12 @@ test('chapter 0 can be played from start to finish', async ({ page }) => {
   const goals = page.getByRole('list', { name: 'Goals' })
   const done = page.getByRole('heading', { name: 'Quest complete' })
 
-  await page.goto('/')
+  await page.goto('/questbook')
   await expect(page.getByRole('button', { name: /^Weighted sum.*Locked/ })).toBeVisible()
   await shot('1-questbook')
-  await page.goto('/#quest/press-play')
+  await page.goto('/questbook/press-play')
   await expect(page.getByText(`can't be opened yet`)).toBeVisible()
-  await page.goto('/#questbook')
+  await page.goto('/questbook')
   await page.getByRole('link', { name: 'Start' }).click()
 
   // 1. First wire
@@ -69,13 +69,13 @@ test('chapter 0 can be played from start to finish', async ({ page }) => {
 })
 
 test('a quest leaves the sandbox alone until asked', async ({ page }) => {
-  await page.goto('/#sandbox')
+  await page.goto('/sandbox/build')
   await expect(page.locator('.block')).toHaveCount(6)
   const canvas = (await page.locator('.canvas').boundingBox())!
   await expect.poll(async () => (await page.locator('.block').first().boundingBox())!.x - canvas.x).toBeGreaterThan(20)
-  await page.goto('/#quest/first-wire')
+  await page.goto('/questbook/first-wire')
   await expect(page.locator('.block')).toHaveCount(1)
-  await page.goto('/#sandbox')
+  await page.goto('/sandbox/build')
   await expect(page.locator('.block')).toHaveCount(6)
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/8-sandbox.png` })
 })
