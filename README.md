@@ -2,6 +2,8 @@
 
 Learn how neural networks work by watching one learn, one step at a time.
 
+**[Try it in your browser](https://suyash-abhishek-kumar.github.io/Backpropolis/)**. It's free, with nothing to install and no account.
+
 ![The home page, where a network has just learned to tell two spirals apart](docs/images/home.png)
 
 Backpropolis is a visual tool for building neural networks from blocks, inspired by Unreal Engine's Blueprints. You connect blocks, train the network, pause at any moment, and see the numbers behind every weight.
@@ -95,7 +97,7 @@ Then open the address it prints, usually http://localhost:5173.
 
 ### Publishing
 
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) tests, builds and publishes the site to GitHub Pages after every change to `main`. It needs one setting, once: in the repository's **Settings → Pages**, choose **GitHub Actions** as the source.
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) tests, builds and publishes the site to GitHub Pages after every change to `main`. It needs one setting, once: in the repository's **Settings → Pages**, choose **GitHub Actions** as the source. To publish by hand, use **Run workflow** on the Actions tab. Re-running an old run publishes that run's old version.
 
 GitHub Pages serves the site from a folder, so the build is told its name: `BASE_PATH=/Backpropolis/ npm run build`. The build writes an HTML file for every page, so each address also works when opened directly.
 
@@ -110,7 +112,7 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] Questbook: a map of 15 main quests, with tutorials and broken networks to fix
 - [x] PyTorch code export
 - [x] A page for everything, each with its own address
-- [ ] First public web release, on GitHub Pages (publishing is set up)
+- [x] First public web release, on GitHub Pages
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
 
 The [design document](docs/DESIGN.md) explains the full plan, and the [block catalog](docs/BLOCK_CATALOG.md) lists the building blocks of neural networks and which ones are planned.
