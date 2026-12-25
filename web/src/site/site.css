@@ -117,6 +117,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .watch { width: min(1320px, 100% - 48px); padding-top: 24px; }
 .watch header h1 { font-size: 30px; margin-right: 10px; }
 .watch .setup-toggle { order: 1; }
+.watch header > .dim { flex: 1 1 160px; }
 .setup { display: grid; gap: 12px; }
 .setup .controls { border: 0; padding: 0; }
 
