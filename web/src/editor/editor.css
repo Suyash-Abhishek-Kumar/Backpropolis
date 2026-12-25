@@ -50,6 +50,8 @@ button.danger:hover:not(:disabled) { background: #4a2626; }
 .pin { position: relative; padding: 2px 12px; font-size: 12px; color: var(--dim); }
 .pin.out { text-align: right; }
 .pin .react-flow__handle { width: 11px; height: 11px; border: 2px solid var(--panel); background: var(--pin); }
+/* Easier to grab, above all when zoomed out. */
+.pin .react-flow__handle::after { content: ''; position: absolute; inset: -6px; }
 .kind-values { --pin: #c9d1d9; }
 .kind-any { --pin: #8b949e; }
 .kind-target { --pin: var(--data); }
@@ -69,7 +71,8 @@ button.danger:hover:not(:disabled) { background: #4a2626; }
 /* Inspector and problems */
 .side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
 .inspector-panel, .problems-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
-.fields { display: grid; gap: 8px; }
+.fields { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.fields:disabled { opacity: 0.6; }
 .fields label { display: grid; gap: 3px; font-size: 13px; color: var(--dim); }
 .fields label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .fields input[type='number'], .fields select { font: inherit; color: var(--text); background: #2a2f38; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; width: 100%; }
@@ -142,3 +145,21 @@ table.numbers .total td { border-top: 1px solid var(--line); padding-top: 4px; c
   .sandbox.no-palette { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tools' 'canvas' 'side' 'train'; }
   .sandbox.no-training { grid-template-columns: 130px minmax(0, 1fr); grid-template-areas: 'tools tools' 'palette canvas' 'side side'; }
 }
+
+/* The network as code */
+.canvas.behind, .canvas.behind * { visibility: hidden !important; }
+.views { display: flex; }
+.views button:first-child { border-radius: 6px 0 0 6px; }
+.views button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.views button[aria-pressed='true'] { background: #35503f; border-color: var(--accent); z-index: 1; }
+.code-view { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.code-bar span { flex: 1; }
+.code-empty { padding: 20px; }
+.code-view pre { margin: 0; padding: 10px 0; overflow: auto; font: 13px/1.55 ui-monospace, monospace; user-select: text; }
+.code-view code { display: block; width: max-content; min-width: 100%; }
+.code-view .line { display: block; padding: 0 14px; border-left: 3px solid transparent; }
+.code-view .line i { color: var(--dim); font-style: normal; }
+.code-view .linked { cursor: pointer; }
+.code-view .linked:hover { background: #23272e; }
+.code-view .line.on { background: #263a34; border-color: var(--accent); }

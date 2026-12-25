@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BLOCKS, DATASETS } from '../graph/blocks'
 import { changeSettings, removeBlocks, removeWires, wireId } from '../graph/edit'
 import type { Peek } from '../engine/protocol'
-import type { Block, BlockOf, DatasetName, Graph, ManualWeights } from '../graph/types'
+import type { Block, BlockOf, BlockType, DatasetName, Graph, ManualWeights } from '../graph/types'
 import { pinKey, type Problem, type Validation } from '../graph/validate'
 import { ACTIVATIONS, LOSSES, OPTIMIZERS, parametersOf, shapeLabel, title } from './describe'
 import { Inside } from './Inside'
@@ -10,20 +10,26 @@ import { useEditor } from './store'
 
 const DATASET_TITLES = Object.fromEntries(Object.entries(DATASETS).map(([k, d]) => [k, d.title])) as Record<DatasetName, string>
 
-export function Inspector({ graph, validation, peek }: { graph: Graph; validation: Validation; peek: Peek | null }) {
+type InspectorProps = {
+  graph: Graph; validation: Validation; peek: Peek | null
+  /** Kinds of block a quest won't let the student change. */
+  locked?: readonly BlockType[]
+}
+
+export function Inspector({ graph, validation, peek, locked = [] }: InspectorProps) {
   const { selection } = useEditor()
   const block = selection?.kind === 'block' ? graph.blocks.find((b) => b.id === selection.id) : undefined
   const wire = selection?.kind === 'wire' ? graph.wires.find((w) => wireId(w) === selection.id) : undefined
   return (
     <aside className="inspector-panel" aria-label="Inspector">
-      {block ? <BlockSettings key={block.id} block={block} graph={graph} validation={validation} peek={peek} />
+      {block ? <BlockSettings key={block.id} block={block} graph={graph} validation={validation} peek={peek} locked={locked.includes(block.type)} />
         : wire ? <WireDetails graph={graph} validation={validation} id={wireId(wire)} />
           : <NetworkDetails graph={graph} validation={validation} />}
     </aside>
   )
 }
 
-function BlockSettings({ block, graph, validation, peek }: { block: Block; graph: Graph; validation: Validation; peek: Peek | null }) {
+function BlockSettings({ block, graph, validation, peek, locked }: { block: Block; graph: Graph; validation: Validation; peek: Peek | null; locked: boolean }) {
   const { apply, select } = useEditor()
   const mine = peek?.block === block.id ? peek : null
   const inputs = inputSize(block, graph, validation)
@@ -41,7 +47,8 @@ function BlockSettings({ block, graph, validation, peek }: { block: Block; graph
     <>
       <h2>{title(block)} <span className="dim small">{block.id}</span></h2>
       <p className="dim small">{BLOCKS[block.type].help}</p>
-      <div className="fields">{fields(block, set)}</div>
+      {locked && <p className="small">This quest keeps this block as it is.</p>}
+      <fieldset className="fields" disabled={locked}>{fields(block, set)}</fieldset>
       {block.type === 'dense' && inputs !== null && (
         <HandWeights block={block} inputs={inputs}
           onChange={(manual) => apply(changeSettings(graph, block.id, { manual }), `${block.id}.manual`)}
@@ -51,7 +58,7 @@ function BlockSettings({ block, graph, validation, peek }: { block: Block; graph
       <Outputs block={block} validation={validation} />
       <ProblemList problems={validation.problems.filter((p) => p.block === block.id)} />
       {validation.ok && <Inside block={block} peek={mine} />}
-      <button className="danger" onClick={() => { apply(removeBlocks(graph, [block.id])); select(null) }}>Delete block</button>
+      {!locked && <button className="danger" onClick={() => { apply(removeBlocks(graph, [block.id])); select(null) }}>Delete block</button>}
     </>
   )
 }

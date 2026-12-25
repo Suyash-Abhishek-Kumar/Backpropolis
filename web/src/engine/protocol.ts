@@ -12,6 +12,8 @@ export type ToWorker =
   | { type: 'step' }
   | { type: 'goTo'; step: number }
   | { type: 'change'; settings: LiveSettings }
+  /** Pause, and measure on the test examples. */
+  | { type: 'test' }
   /** Which block the page is looking inside, if any. */
   | { type: 'inspect'; block: string | null }
 
@@ -49,9 +51,17 @@ export type Status = {
   view: View | null
   /** What each Probe block sees. Null when not refreshed in this message. */
   probes: Record<string, Reading> | null
+  /** Every Dense layer from first to last. Null when not refreshed in this message. */
+  layers: LayerGradient[] | null
   /** Inside the inspected block. Null when nothing is inspected or not refreshed. */
   peek: Peek | null
 }
+
+/** How the network does on the test examples, and a few digits it misread. Pixels go from 0 to 1. */
+export type TestResult = { step: number; accuracy: number; mistakes: { pixels: number[]; guess: number; answer: number }[] }
+
+/** The average size of the gradients on one Dense block's weights. */
+export type LayerGradient = { block: string; size: number }
 
 /** Counts of values in equal-width bins between `low` and `high`. */
 export type Histogram = { low: number; high: number; counts: number[] }
@@ -96,4 +106,5 @@ export type FromWorker =
   | { type: 'loading'; run: number; message: string }
   | { type: 'ready'; run: number; info: Info }
   | { type: 'status'; run: number; status: Status }
+  | { type: 'tested'; run: number; result: TestResult }
   | { type: 'error'; run: number; message: string }

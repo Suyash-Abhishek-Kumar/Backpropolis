@@ -324,7 +324,7 @@ Side quests can also be added after release without changing anyone's progress.
 | **Tutorial** | Rounded | Learns a control by using it |
 | **Concept** | Square | Short explanation, then a hands-on task that shows the idea |
 | **Challenge** | Hexagon | Diagnoses and fixes a broken network |
-| **Boss** | Double border | Builds a network from an empty canvas, using the whole chapter |
+| **Boss** | Double border | Builds a network from nothing but the data, using the whole chapter |
 
 ### The quests
 
@@ -342,7 +342,7 @@ Side quests can also be added after release without changing anyone's progress.
 | 8 | The straight line | Challenge | No activation between layers; the boundary can't bend | 7 |
 | 9 | Follow the blame | Concept | Trace one gradient backwards through the network | 8 |
 | 10 | The silent layers | Challenge | Many sigmoid layers; early gradients almost vanish | 9 |
-| 11 | The spiral (final) | Boss | Separate two spirals from an empty canvas | 10 |
+| 11 | The spiral (final) | Boss | Separate two spirals, starting with only the data | 10 |
 | 12 | Hold some back | Concept | Compare training and validation results | 11 |
 | 13 | The memorizer | Challenge | Large network, few noisy samples; validation loss rises | 12 |
 | 14 | Many answers | Concept | Use softmax to choose between several classes | 11 |
@@ -616,7 +616,7 @@ A teaching tool with wrong gradients is worse than no tool, so the maths is test
 | Gradients | Compare against a numerical estimate: nudge each weight, measure the change in loss |
 | Both engines agree | Saved test cases with answers from PyTorch; results must match within a small tolerance |
 | Rewind | Run 100 steps, rewind to 50, run again; weights must be identical |
-| Code export | Run the exported script and compare its forward pass with ours, using the same weights |
+| Code export | Run the exported scripts in PyTorch and compare loss and weights with ours for several training steps, using the same start and batches. Also train a few from scratch |
 | Challenges and bosses | Automatically check that the starting graph **fails** and a known solution **passes**, over several seeds |
 | Quest map | Every `requires` points to a real quest, there are no loops, every quest can be reached, no main quest needs a side quest, and every chapter's final quest is on the main line |
 | Interface | Scripted browser run: complete quests 1 to 3 and confirm quest 4 unlocks |

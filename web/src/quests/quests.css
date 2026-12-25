@@ -98,3 +98,49 @@ a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); o
   .bench-main { grid-template-columns: minmax(0, 1fr); }
   .bench-plane .plane { max-width: 340px; margin: 0 auto; }
 }
+
+/* Follow the blame */
+.trace { display: grid; gap: 14px; padding: 18px; }
+.trace-network { max-height: 400px; margin: 0; }
+.chip { cursor: pointer; }
+.chip rect { fill: var(--bg); stroke: #5b6472; stroke-width: 1.5; }
+.chip text { font-size: 14px; font-variant-numeric: tabular-nums; }
+.chip:hover rect, .chip:focus-visible rect { stroke: var(--text); }
+.chip.found rect { stroke: var(--accent); stroke-width: 3; }
+.chip[aria-disabled='true'] { cursor: default; }
+.marked-chip .chip rect { stroke-dasharray: 5 3; stroke: var(--accent); }
+.network .marked { fill: var(--accent); font-size: 13px; }
+.wire.traced .core { stroke: var(--accent); }
+.trace-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 20px; font-variant-numeric: tabular-nums; }
+.trace-sum span { display: flex; align-items: center; gap: 10px; }
+.trace-sum i { font-style: normal; color: var(--dim); }
+.trace-sum b { min-width: 72px; padding: 5px 10px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; font-weight: 600; color: var(--dim); }
+.trace-sum b.next { border-color: var(--text); }
+.trace-sum b.filled { border: 1px solid var(--accent); color: var(--text); }
+.trace-story { display: grid; gap: 6px; min-height: 4.5em; align-content: start; }
+.trace-try { display: grid; gap: 10px; min-height: 5em; align-content: start; }
+
+/* Gradient in each layer */
+.layer-gradients { display: grid; gap: 8px; padding: 12px; }
+.layer-gradients dl { display: grid; gap: 6px; margin: 0; font-size: 14px; }
+.layer-gradients dl div { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: center; }
+.layer-gradients dd { display: grid; grid-template-columns: 1fr 72px; gap: 8px; align-items: center; margin: 0; }
+.layer-gradients output { text-align: right; font-variant-numeric: tabular-nums; }
+.track { height: 10px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.track span { display: block; height: 100%; background: var(--accent); }
+
+/* Many answers */
+.many { display: grid; gap: 18px; padding: 18px; }
+.share { display: grid; grid-template-columns: minmax(80px, 1fr) 58px; gap: 10px; align-items: center; }
+.share .track { position: relative; overflow: visible; }
+.share .track > span { border-radius: 3px; }
+.share .track i { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--text); }
+.share output { text-align: right; }
+.many-table th:last-child { width: 32%; }
+
+/* Final test */
+.final-test { display: grid; gap: 8px; padding: 12px; justify-items: start; }
+.mistakes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mistakes li { display: grid; gap: 2px; justify-items: center; }
+.mistakes span { white-space: nowrap; font-size: 12px; }
+.mistakes canvas { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 4px; }

@@ -3,7 +3,6 @@ import type { OptimizerSettings } from '../graph/types'
 /** What the weights are now, plus what the optimizer remembers between steps. */
 export type Weights = { parameters: Float64Array; memory: Float64Array }
 
-const BETA1 = 0.9
 const BETA2 = 0.999
 const EPSILON = 1e-8
 
@@ -26,7 +25,7 @@ export function update(
   const kept = memory.slice()
   const { kind, learningRate, momentum, weightDecay } = settings
   const n = p.length
-  const fix1 = 1 - BETA1 ** (step + 1)
+  const fix1 = 1 - momentum ** (step + 1)
   const fix2 = Math.sqrt(1 - BETA2 ** (step + 1))
   for (const [from, to] of ranges) {
     for (let i = from; i < to; i++) {
@@ -36,7 +35,7 @@ export function update(
         kept[i] = momentum * memory[i] + g
         next[i] = p[i] - learningRate * kept[i]
       } else {
-        kept[i] = BETA1 * memory[i] + (1 - BETA1) * g
+        kept[i] = momentum * memory[i] + (1 - momentum) * g // what PyTorch calls beta 1
         kept[n + i] = BETA2 * memory[n + i] + (1 - BETA2) * g * g
         next[i] = p[i] - ((learningRate / fix1) * kept[i]) / (Math.sqrt(kept[n + i]) / fix2 + EPSILON)
       }

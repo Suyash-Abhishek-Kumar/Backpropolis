@@ -107,7 +107,7 @@ function Diagram({ knobs, example }: { knobs: Knobs; example: ReturnType<Bench['
 }
 
 /** `onSettle` fires once the handle is let go, so dragging past an answer doesn't count. */
-function Slider({ label, value, min = -REACH, onMove, onSettle }: { label: string; value: number; min?: number; onMove: (v: number) => void; onSettle: () => void }) {
+export function Slider({ label, value, min = -REACH, onMove, onSettle }: { label: string; value: number; min?: number; onMove: (v: number) => void; onSettle: () => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const settle = useRef(onSettle)
   settle.current = onSettle

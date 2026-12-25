@@ -5,7 +5,7 @@ const BUILT = 'node_modules/.browser-test'
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: 2,
+  workers: 4,
   use: {
     actionTimeout: 5_000,
     baseURL: 'http://localhost:5199',
