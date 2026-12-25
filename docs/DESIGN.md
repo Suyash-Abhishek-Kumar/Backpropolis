@@ -616,7 +616,7 @@ A teaching tool with wrong gradients is worse than no tool, so the maths is test
 | Gradients | Compare against a numerical estimate: nudge each weight, measure the change in loss |
 | Both engines agree | Saved test cases with answers from PyTorch; results must match within a small tolerance |
 | Rewind | Run 100 steps, rewind to 50, run again; weights must be identical |
-| Code export | Run the exported script and compare its forward pass with ours, using the same weights |
+| Code export | Run the exported scripts in PyTorch and compare loss and weights with ours for several training steps, using the same start and batches. Also train a few from scratch |
 | Challenges and bosses | Automatically check that the starting graph **fails** and a known solution **passes**, over several seeds |
 | Quest map | Every `requires` points to a real quest, there are no loops, every quest can be reached, no main quest needs a side quest, and every chapter's final quest is on the main line |
 | Interface | Scripted browser run: complete quests 1 to 3 and confirm quest 4 unlocks |

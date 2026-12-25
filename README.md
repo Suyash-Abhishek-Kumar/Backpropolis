@@ -80,8 +80,8 @@ Then open the address it prints, usually http://localhost:5173.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Runs the site locally |
-| `npm test` | Checks the maths against PyTorch's answers, plus training and rewind |
-| `npm run test:browser` | Plays all four chapters in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
+| `npm test` | Checks the maths against PyTorch's answers, plus training and rewind. With PyTorch in `.venv`, it also runs exported scripts |
+| `npm run test:browser` | Plays all four chapters and tries the code export in a real browser. Needs Playwright's browser: `npx playwright install chromium` |
 | `npm run build` | Checks types and builds the site into `web/dist` |
 
 To keep Node.js inside the project folder instead of installing it system-wide, see [Development environment](docs/DESIGN.md#development-environment).
@@ -92,7 +92,8 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] Training engine for any network built from the first eight blocks
 - [x] Drag-and-drop editor, with training in the background
 - [ ] Live view of any wire or block (started: probes and looking inside blocks)
-- [ ] Questbook (started: the map and all 15 main quests): tutorials and broken networks to fix, plus PyTorch code export
+- [x] Questbook: a map of 15 main quests, with tutorials and broken networks to fix
+- [x] PyTorch code export
 - [ ] First public web release
 - [ ] Later: image networks, transformers, simulations, and an app that uses your own GPU
 

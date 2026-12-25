@@ -16,6 +16,6 @@ Plain TypeScript with no libraries. It can be read top to bottom in this order:
 
 **How rewind works.** Nothing random is remembered between steps. The batch and the dropout pattern depend only on the seed and the step number, so replaying from a snapshot gives exactly the same weights. Keep it that way: never call `Math.random()` here.
 
-**How it is checked.** `network.test.ts` compares 108 small networks with answers from PyTorch, and compares gradients with a numerical estimate. If you add a block, add it to `scripts/make_fixtures.py` too.
+**How it is checked.** `network.test.ts` compares 108 small networks with answers from PyTorch, and compares gradients with a numerical estimate. `src/export/pytorch.test.ts` also trains exported scripts next to this engine, when PyTorch is installed in `.venv`. If you add a block, add it to `scripts/make_fixtures.py` too.
 
 Numbers are stored with 64-bit precision. That uses twice the memory of 32-bit, but makes the checks far stricter, and speed is about the same in plain JavaScript.

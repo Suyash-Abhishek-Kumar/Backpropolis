@@ -1,10 +1,11 @@
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { removeBlocks, removeWires, wireId } from '../graph/edit'
 import { fromFile, toFile } from '../graph/file'
 import type { BlockType, Graph } from '../graph/types'
 import { validate } from '../graph/validate'
 import { Canvas } from './Canvas'
+import { CodeView } from './CodeView'
 import { Inspector, ProblemList } from './Inspector'
 import { FinalTest } from './FinalTest'
 import { LayerGradients } from './LayerGradients'
@@ -59,6 +60,7 @@ function Editor({ quest }: { quest?: QuestMode }) {
   const training = useTraining(graph, validation.ok)
   const flow = useReactFlow()
   const showTraining = quest?.training ?? true
+  const [code, setCode] = useState(false)
 
   // Tell the quest what has happened. Old results don't count for a new network.
   const report = quest?.onProgress
@@ -142,9 +144,13 @@ function Editor({ quest }: { quest?: QuestMode }) {
   }, [apply, redo, select, undo])
 
   return (
-    <div className={`sandbox ${showTraining ? '' : 'no-training'} ${quest && !quest.allowedBlocks.length ? 'no-palette' : ''}`}>
+    <div className={`sandbox ${showTraining ? '' : 'no-training'} ${code || (quest && !quest.allowedBlocks.length) ? 'no-palette' : ''}`}>
       <div className="toolbar">
         {quest ? quest.bar : <>
+        <div className="views" role="group" aria-label="View">
+          <button aria-pressed={!code} onClick={() => setCode(false)}>Graph</button>
+          <button aria-pressed={code} onClick={() => setCode(true)}>Code</button>
+        </div>
         <label>
           <span className="dim">New</span>
           <select value="" aria-label="Start from" onChange={(e) => {
@@ -169,8 +175,10 @@ function Editor({ quest }: { quest?: QuestMode }) {
           </p>
         )}
       </div>
-      {(!quest || quest.allowedBlocks.length > 0) && <Palette allowed={quest?.allowedBlocks} />}
-      <Canvas graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
+      {!code && (!quest || quest.allowedBlocks.length > 0) && <Palette allowed={quest?.allowedBlocks} />}
+      {/* The canvas stays in place behind the code, so its zoom and position are kept. */}
+      {code && <CodeView graph={graph} validation={validation} />}
+      <Canvas hidden={code} graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
       <div className="side">
         {/* Once taken, the test result goes on top, where it can be seen. */}
         {quest?.finalTest && training.tested && <FinalTest training={training} />}

@@ -145,3 +145,21 @@ table.numbers .total td { border-top: 1px solid var(--line); padding-top: 4px; c
   .sandbox.no-palette { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tools' 'canvas' 'side' 'train'; }
   .sandbox.no-training { grid-template-columns: 130px minmax(0, 1fr); grid-template-areas: 'tools tools' 'palette canvas' 'side side'; }
 }
+
+/* The network as code */
+.canvas.behind, .canvas.behind * { visibility: hidden !important; }
+.views { display: flex; }
+.views button:first-child { border-radius: 6px 0 0 6px; }
+.views button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.views button[aria-pressed='true'] { background: #35503f; border-color: var(--accent); z-index: 1; }
+.code-view { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.code-bar span { flex: 1; }
+.code-empty { padding: 20px; }
+.code-view pre { margin: 0; padding: 10px 0; overflow: auto; font: 13px/1.55 ui-monospace, monospace; user-select: text; }
+.code-view code { display: block; width: max-content; min-width: 100%; }
+.code-view .line { display: block; padding: 0 14px; border-left: 3px solid transparent; }
+.code-view .line i { color: var(--dim); font-style: normal; }
+.code-view .linked { cursor: pointer; }
+.code-view .linked:hover { background: #23272e; }
+.code-view .line.on { background: #263a34; border-color: var(--accent); }

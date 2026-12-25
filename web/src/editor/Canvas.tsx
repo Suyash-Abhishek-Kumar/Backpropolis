@@ -117,7 +117,7 @@ function toNodes(graph: Graph, validation: Validation, selected: string | null, 
   })
 }
 
-export function Canvas({ graph, validation, probes }: { graph: Graph; validation: Validation; probes: Record<string, Reading> }) {
+export function Canvas({ hidden, graph, validation, probes }: { hidden?: boolean; graph: Graph; validation: Validation; probes: Record<string, Reading> }) {
   const { apply, select, notify, selection } = useEditor()
   const flow = useReactFlow()
   const selectedBlock = selection?.kind === 'block' ? selection.id : null
@@ -160,7 +160,7 @@ export function Canvas({ graph, validation, probes }: { graph: Graph; validation
   }
 
   return (
-    <div className="canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }} onDrop={onDrop}>
+    <div className={`canvas ${hidden ? 'behind' : ''}`} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }} onDrop={onDrop}>
       <ReactFlow<BlockNode, WireEdge>
         nodes={nodes}
         edges={edges}
