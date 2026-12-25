@@ -40,6 +40,7 @@ export function Guided({ card, onMoment }: { card?: ReactNode; onMoment?: (momen
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(0)
+  const [setup, setSetup] = useState(false)
   const [selected, setSelected] = useState<Selection>(() => firstWire(hidden))
   const running = playing && SPEEDS[speed].steps > 0
   const solved = isSolved(session)
@@ -120,8 +121,9 @@ export function Guided({ card, onMoment }: { card?: ReactNode; onMoment?: (momen
   }, [])
 
   return (
-    <div className="app">
+    <div className={`app ${quest ? '' : 'watch'}`}>
       <header>
+        {!quest && <h1>Watch it learn</h1>}
         <label className="task">
           Problem
           <select value={preset.id} onChange={(e) => open(e.target.value)}>
@@ -133,11 +135,25 @@ export function Guided({ card, onMoment }: { card?: ReactNode; onMoment?: (momen
           {session.diverged ? '✕ Training blew up. Rewind and lower the learning rate'
             : `${solved ? '✓ Solved' : 'Not solved yet'}${right != null ? `: ${Math.round(right * 100)}% of unseen points right` : solved ? ': all four guesses are right' : ''}`}
         </span>
+        {!quest && <button className="setup-toggle" aria-expanded={setup} onClick={() => setSetup(!setup)}>Change the network</button>}
       </header>
+      {setup && (
+        <div className="setup panel">
+          <Builder hidden={hidden} suggested={suggested} onChange={(next) => build(preset, next)} onReset={() => build(preset, preset.hidden)} />
+          <div className="controls">
+        <label>
+          Learning rate <output>{rate.toFixed(preset.rate.step < 0.01 ? 3 : 2)}</output>
+          <input type="range" {...preset.rate} value={rate}
+            onChange={(e) => { session.change({ learningRate: Number(e.target.value) }); redraw() }} />
+        </label>
+        <button onClick={() => restart(session.graph.seed)}>Restart</button>
+        <button onClick={() => restart(session.graph.seed + 1)}>New random start</button>
+          </div>
+        </div>
+      )}
 
       <main>
         <div className="left">
-        {!quest && <Builder hidden={hidden} suggested={suggested} onChange={(next) => build(preset, next)} onReset={() => build(preset, preset.hidden)} />}
         <div className="stage">
           <ol className="phases">
             {PHASES.map((name, i) => (
@@ -165,13 +181,6 @@ export function Guided({ card, onMoment }: { card?: ReactNode; onMoment?: (momen
           <input type="range" aria-label="Rewind to step" min={0} max={Math.max(1, session.reached)} value={session.step}
             onChange={(e) => move(() => session.goTo(Number(e.target.value)))} />
         </label>
-        <label>
-          Learning rate <output>{rate.toFixed(preset.rate.step < 0.01 ? 3 : 2)}</output>
-          <input type="range" {...preset.rate} value={rate}
-            onChange={(e) => { session.change({ learningRate: Number(e.target.value) }); redraw() }} />
-        </label>
-        <button onClick={() => restart(session.graph.seed)}>Restart</button>
-        <button onClick={() => restart(session.graph.seed + 1)}>New random start</button>
       </div>
 
       <div className="results">

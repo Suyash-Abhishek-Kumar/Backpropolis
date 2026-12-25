@@ -7,6 +7,8 @@ import { ManyAnswers } from './ManyAnswers'
 import { OneNeuron } from './OneNeuron'
 import { updateMet, type Evidence } from './check'
 import { useProgress } from './progress'
+import { Brand } from '../site/Frame'
+import { go, Link } from '../site/router'
 import { questById, statusOf, type Play, type Quest } from './quests'
 import './quests.css'
 
@@ -18,10 +20,11 @@ export function QuestPage({ id }: { id: string }) {
   const status = quest && statusOf(quest, completed)
   if (!quest?.play || status === 'locked') {
     return (
-      <div className="quest-missing">
+      <main className="quest-missing">
+        <Brand />
         <p>{quest ? `"${quest.title}" can't be opened yet.` : 'There is no quest here.'}</p>
-        <a className="button" href="#questbook">Back to the questbook</a>
-      </div>
+        <Link className="button" to="/questbook">Back to the questbook</Link>
+      </main>
     )
   }
   return <Playing key={`${id} ${attempt}`} quest={quest} play={quest.play} startOver={() => setAttempt((n) => n + 1)} />
@@ -38,9 +41,9 @@ function Playing({ quest, play, startOver }: { quest: Quest; play: Play; startOv
 
   const bar = (
     <>
-      <a className="button" href="#questbook">‹ Questbook</a>
-      <h2>{quest.title}</h2>
-      <button onClick={startOver}>Start over</button>
+      <Link className="crumb" to="/questbook">‹ Questbook</Link>
+      <h1 data-chapter={quest.chapter}>{quest.title}</h1>
+      <button className="start-over" onClick={startOver}>Start over</button>
     </>
   )
   if (play.where === 'bench') {
@@ -66,7 +69,7 @@ function InEditor({ play, met, passed, report, bar }: Inner<'editor'>) {
   const store = useMemo(() => createEditorStore(play.graph()), [play])
   const toSandbox = () => {
     sandboxStore.getState().apply(store.getState().graph)
-    location.hash = 'sandbox'
+    go('/sandbox/build')
   }
   return (
     <QuestEditor store={store} bar={bar} allowedBlocks={play.allowedBlocks} training={play.training} gradients={play.gradients} finalTest={play.finalTest} locked={play.locked} onProgress={report}
@@ -88,7 +91,7 @@ function InStepThrough({ play, met, passed, report, bar }: Inner<'step-through'>
   }, [report, seen])
   return (
     <>
-      <div className="quest-bar">{bar}</div>
+      <header className="toolbar"><Brand />{bar}</header>
       <Guided onMoment={onMoment} card={<QuestCard play={play} met={met} passed={passed} />} />
     </>
   )
@@ -122,7 +125,7 @@ function QuestCard({ play, met, passed, children }: {
       </div>
       {passed ? (
         <div className="row">
-          <a className="button primary" href="#questbook">Back to the questbook</a>
+          <Link className="button primary" to="/questbook">Back to the questbook</Link>
           {children}
         </div>
       ) : (

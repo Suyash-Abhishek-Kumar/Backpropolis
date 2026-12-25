@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CARD, HEADINGS, LATER_Y, LINES, MAP, placeOf } from './layout'
-import { fromProgressFile, toProgressFile, useProgress } from './progress'
+import { Link } from '../site/router'
+import { useProgress } from './progress'
 import { CHAPTERS, LATER_CHAPTERS, pathTo, questById, QUESTS, statusOf, type Quest, type QuestStatus } from './quests'
 import './quests.css'
 
@@ -16,36 +17,21 @@ const STATUS: Record<QuestStatus, { icon: ReactNode; text: string }> = {
 }
 
 export function Questbook() {
-  const { completed, merge } = useProgress()
+  const completed = useProgress((s) => s.completed)
   const [hovered, setHovered] = useState<string | null>(null)
   const [selected, setSelected] = useState(() =>
     // Coming back from a quest, the next one is already picked.
     (QUESTS.find((q) => statusOf(q, completed) === 'available') ?? QUESTS.find((q) => statusOf(q, completed) === 'coming') ?? QUESTS[0]).id)
-  const [message, setMessage] = useState<string | null>(null)
-  const file = useRef<HTMLInputElement>(null)
   const path = hovered ? pathTo(hovered) : null
   const main = QUESTS.filter((q) => !q.optional)
 
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([toProgressFile(completed)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'progress.backpropolis.json'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  const open = async (chosen: File | undefined) => {
-    if (!chosen) return
-    try {
-      merge(fromProgressFile(await chosen.text()))
-      setMessage('Progress added.')
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e))
-    }
-  }
-
+  const done = main.filter((q) => completed.has(q.id)).length
   return (
-    <div className="questbook">
+    <main className="questbook">
+      <div className="questbook-head">
+        <h1>Questbook</h1>
+        <Link to="/progress">{done} of {main.length} main quests done</Link>
+      </div>
       <div className="quest-map-scroll">
         <div className={`quest-map ${path ? 'tracing' : ''}`} style={{ width: MAP.width, height: MAP.height }}>
           <svg width={MAP.width} height={MAP.height} aria-hidden>
@@ -59,8 +45,8 @@ export function Questbook() {
             ))}
           </svg>
           {CHAPTERS.map((c, i) => (
-            <h2 key={c.title} className="chapter-title" style={{ top: HEADINGS[i] }}>
-              {i}. {c.title} <span className="dim small">{c.about}</span>
+            <h2 key={c.title} className="chapter-title" data-chapter={i} style={{ top: HEADINGS[i] }}>
+              <b>{i}</b> {c.title} <span className="dim small">{c.about}</span>
             </h2>
           ))}
           {QUESTS.map((q) => (
@@ -72,20 +58,8 @@ export function Questbook() {
       </div>
       <aside className="quest-side">
         <Details quest={questById(selected)!} completed={completed} />
-        <section className="panel progress-panel">
-          <h2>Your progress</h2>
-          <p>{main.filter((q) => completed.has(q.id)).length} of {main.length} main quests done</p>
-          <p className="dim small">Kept in this browser. Save it to a file to move it to another one.</p>
-          <div className="row">
-            <button onClick={save} disabled={completed.size === 0}>Save to file</button>
-            <button onClick={() => file.current?.click()}>Open…</button>
-            <input ref={file} type="file" accept=".json,application/json" hidden
-              onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
-          </div>
-          {message && <p className="small" role="status">{message}</p>}
-        </section>
       </aside>
-    </div>
+    </main>
   )
 }
 
@@ -104,7 +78,7 @@ function Card({ quest, status, selected, onPath, onPick, onHover }: {
       <span className="quest-icon" aria-hidden>{STATUS[status].icon}</span>
       <span>
         <strong>{quest.title}</strong>
-        <span className="quest-kind">{TYPE[quest.type]}{quest.optional ? ' · side quest' : quest.final ? ' · final' : ''}</span>
+        <span className="quest-kind">{TYPE[quest.type]}{quest.optional ? ', side quest' : quest.final ? ', final' : ''}</span>
       </span>
     </button>
   )
@@ -115,7 +89,7 @@ function Details({ quest, completed }: { quest: Quest; completed: ReadonlySet<st
   const missing = quest.requires.filter((id) => !completed.has(id)).map((id) => questById(id)!.title)
   return (
     <section className="panel quest-details" aria-live="polite">
-      <p className="dim small">Chapter {quest.chapter} · {TYPE[quest.type]}{quest.optional ? ' · side quest' : ''} · {STATUS[status].text}</p>
+      <p className="dim small">Chapter {quest.chapter}, {TYPE[quest.type]}{quest.optional ? ', side quest' : ''}. {STATUS[status].text}</p>
       <h2>{quest.title}</h2>
       <p>{quest.summary}</p>
       {status === 'locked' && <p className="dim">Finish first: {missing.join(', ')}.</p>}
@@ -127,7 +101,7 @@ function Details({ quest, completed }: { quest: Quest; completed: ReadonlySet<st
         </div>
       )}
       {quest.play && status !== 'locked' && (
-        <a className="button primary" href={`#quest/${quest.id}`}>{status === 'complete' ? 'Play again' : 'Start'}</a>
+        <Link className="button primary big" to={`/questbook/${quest.id}`}>{status === 'complete' ? 'Play again' : 'Start'}</Link>
       )}
     </section>
   )

@@ -1,13 +1,7 @@
-a.button { display: inline-block; color: var(--text); background: #2a2f38; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; text-decoration: none; }
-a.button:hover { background: #363c47; }
-a.button.primary { background: var(--accent); border-color: var(--accent); color: #10231d; font-weight: 600; }
-a.button.primary:hover { background: #9aebd0; }
-a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.quest-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The map */
-.questbook { display: grid; grid-template-columns: minmax(0, 960px) 340px; justify-content: center; gap: 24px; padding: 20px; align-items: start; }
+.questbook { display: grid; grid-template-columns: minmax(0, 960px) 320px; justify-content: center; gap: 28px 40px; padding: 36px 0 48px; width: min(1320px, 100% - 48px); margin: 0 auto; align-items: start; }
 .quest-map-scroll { overflow-x: auto; }
 .quest-map { position: relative; }
 .quest-map > svg { position: absolute; inset: 0; }
@@ -37,22 +31,25 @@ a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); o
 .quest-card.complete .quest-icon, .quest-card.available .quest-icon { color: var(--accent); }
 .quest-card.available { --edge: var(--accent); }
 .quest-card.available:not(.challenge) { border-color: var(--accent); box-shadow: 0 0 16px #7ee0c055; }
-.quest-card.selected { background: #2a2f38; }
+.quest-card.selected { background: var(--raised); }
 .quest-card.challenge.selected { background: none; }
-.quest-card.challenge.selected::after { background: #2a2f38; }
+.quest-card.challenge.selected::after { background: var(--raised); }
 .quest-card.on-path { --edge: var(--text); }
 .quest-card.on-path:not(.challenge) { border-color: var(--text); }
-.quest-card:hover:not(:disabled) { background: #2a2f38; }
+.quest-card:hover:not(:disabled) { background: var(--raised); }
 .quest-card.challenge:hover:not(:disabled) { background: none; }
 
 .quest-side { display: grid; gap: 12px; grid-template-rows: auto; position: sticky; top: 20px; }
-.quest-details, .progress-panel { display: grid; gap: 10px; justify-items: start; }
-.quest-details h2 { font-size: 20px; }
+.quest-details { display: grid; gap: 10px; justify-items: start; }
+.quest-details h2 { font-size: 24px; line-height: 1.2; }
 .learned { display: grid; gap: 8px; }
 .learned h3, .quest-play h3 { margin: 0; font-size: 15px; }
 
+.questbook-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+.questbook-head h1 { font-size: 36px; }
+.chapter-title b { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 50%; background: var(--chapter); color: #10141d; font-size: 14px; }
+
 /* While playing */
-.quest-bar { display: flex; align-items: center; gap: 12px; padding: 10px 20px 0; max-width: 1400px; margin: 0 auto; }
 .quest-play { display: grid; gap: 10px; align-content: start; justify-items: start; border-color: #4f8f7c; }
 .quest-play.passed { border-color: var(--accent); }
 .quest-result { display: grid; gap: 8px; }
@@ -66,11 +63,11 @@ a:focus-visible, .quest-card:focus-visible { outline: 2px solid var(--accent); o
 
 @media (max-width: 1000px) {
   .questbook { grid-template-columns: minmax(0, 1fr); }
-  .quest-side { position: static; grid-row: 1; }
+  .quest-side { position: static; grid-row: 2; }
 }
 
 /* One neuron by hand */
-.bench { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 12px 20px; align-items: start; }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 20px; align-items: start; }
 .bench-main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px 28px; padding: 18px; }
 .bench-plane, .bench-work { display: grid; gap: 12px; align-content: start; }
 .bench-plane .plane { width: 100%; }

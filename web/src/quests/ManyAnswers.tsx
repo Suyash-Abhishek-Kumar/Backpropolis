@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Brand } from '../site/Frame'
 import { num } from '../format'
 import type { Evidence } from './check'
 import { Slider } from './OneNeuron'
@@ -24,7 +25,7 @@ export function ManyAnswers({ card, bar, report }: Props) {
 
   return (
     <>
-      <div className="quest-bar">{bar}</div>
+      <header className="toolbar"><Brand />{bar}</header>
       <div className="bench">
         <div className="panel many">
           <h2>A picture of a cat. The network gives each answer a score.</h2>

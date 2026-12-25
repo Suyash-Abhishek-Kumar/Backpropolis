@@ -14,19 +14,20 @@ const SPEEDS: { id: Speed; name: string }[] = [
   { id: 'fast', name: 'Fast' },
 ]
 
-export function TrainPanel({ training, graph, validation, advice = true }: {
-  training: Training; graph: Graph; validation: Validation
+/** Whether there is anything to show for the network as it is now. */
+export const hasResults = (t: Training) => t.phase === 'ready' && !t.stale && t.status !== null && t.info !== null
+
+export function TrainControls({ training, validation, advice = true }: {
+  training: Training; validation: Validation
   /** Say how to fix training that blew up. Off in quests, where that is the puzzle. */
   advice?: boolean
 }) {
   const [speed, setSpeed] = useState<Speed>('normal')
-  const { status, info, phase } = training
+  const { status, phase } = training
   const ready = phase === 'ready' && !training.stale && status !== null
   const playing = ready && status.playing
   const firstError = validation.problems.find((p) => p.level === 'error')
   const now = status && training.measurements.findLast((m) => m.step <= status.step)
-  const dataset = graph.blocks.find((b) => b.type === 'dataset')
-  const classes = dataset?.type === 'dataset' ? DATASETS[dataset.settings.name]?.size ?? 2 : 2
 
   let message: string
   if (!validation.ok) message = `Can't train yet: ${firstError?.message ?? 'the network has a problem.'}`
@@ -38,7 +39,7 @@ export function TrainPanel({ training, graph, validation, advice = true }: {
   else message = now?.train.accuracy != null ? `${pct(now.train.accuracy)} of training examples right` : ''
 
   return (
-    <section className="train" aria-label="Training">
+    <section aria-label="Training">
       <div className="controls">
         <button className="primary" disabled={!ready || (!playing && status.diverged)}
           onClick={() => (playing ? training.pause() : training.play(speed))}>
@@ -62,27 +63,35 @@ export function TrainPanel({ training, graph, validation, advice = true }: {
         </label>
         <span className={`train-status ${!validation.ok || status?.diverged || phase === 'error' ? 'bad' : ''}`} role="status">{message}</span>
       </div>
-      <div className="train-results">
-        {ready && now
-          ? <LossChart measurements={training.measurements} now={now} width={960} />
-          : <section className="panel chart empty"><h2>Average loss</h2><p className="dim small">Appears once the network is complete.</p></section>}
-        <section className="panel chart">
-          <h2>{info?.picture.kind === 'curve' ? 'What it predicts' : info?.picture.kind === 'plane' ? 'What it would guess everywhere' : 'Results'}</h2>
-          {ready && info && now && (
-            <div className={info.picture.kind === 'none' ? '' : 'outcome'}>
-              {info.picture.kind !== 'none' && <Picture picture={info.picture} view={training.view} />}
-              <div className="outcome-text">
-                {info.picture.kind !== 'none' && <Legend picture={info.picture} classes={classes} />}
-                <dl className="facts">
-                  <div><dt>Training</dt><dd>{describe(now.train)}</dd></div>
-                  {now.validation && <div><dt>Unseen (validation)</dt><dd>{describe(now.validation)}</dd></div>}
-                  {info.picture.kind === 'none' && <div><dt>Network</dt><dd>{info.parameters.toLocaleString('en')} parameters, {info.train.toLocaleString('en')} training examples</dd></div>}
-                </dl>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
+    </section>
+  )
+}
+
+/** The loss over time, and what the network makes of the data. */
+export function Results({ training, graph, tall }: { training: Training; graph: Graph; /** Stacked in a column. */ tall?: boolean }) {
+  const { info, status } = training
+  const now = status && training.measurements.findLast((m) => m.step <= status.step)
+  if (!hasResults(training) || !info || !now) return null
+  const dataset = graph.blocks.find((b) => b.type === 'dataset')
+  const classes = dataset?.type === 'dataset' ? DATASETS[dataset.settings.name]?.size ?? 2 : 2
+  const drawn = info.picture.kind !== 'none'
+  return (
+    <section className={`train-results ${tall ? 'tall' : ''}`} aria-label="Results">
+      <LossChart measurements={training.measurements} now={now} width={tall ? 560 : 960} />
+      <section className="panel chart">
+        <h2>{info.picture.kind === 'curve' ? 'What it predicts' : drawn ? 'What it would guess everywhere' : 'Results'}</h2>
+        <div className={drawn ? 'outcome' : ''}>
+          {drawn && <Picture picture={info.picture} view={training.view} />}
+          <div className="outcome-text">
+            {drawn && <Legend picture={info.picture} classes={classes} />}
+            <dl className="facts">
+              <div><dt>Training</dt><dd>{describe(now.train)}</dd></div>
+              {now.validation && <div><dt>Unseen (validation)</dt><dd>{describe(now.validation)}</dd></div>}
+              {!drawn && <div><dt>Network</dt><dd>{info.parameters.toLocaleString('en')} parameters, {info.train.toLocaleString('en')} training examples</dd></div>}
+            </dl>
+          </div>
+        </div>
+      </section>
     </section>
   )
 }

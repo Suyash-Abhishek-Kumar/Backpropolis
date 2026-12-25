@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Brand } from '../site/Frame'
 import { num, signed, tone } from '../format'
 import type { Evidence } from './check'
 import { follow, gradientOf, moved, PATH, START, valueAt, type Stop } from './trace'
@@ -54,7 +55,7 @@ export function FollowBlame({ card, bar, report }: Props) {
 
   return (
     <>
-      <div className="quest-bar">{bar}</div>
+      <header className="toolbar"><Brand />{bar}</header>
       <div className="bench">
         <div className="panel trace">
           <h2>One example on its way through the network</h2>

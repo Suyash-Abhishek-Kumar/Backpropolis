@@ -83,6 +83,9 @@ test('The spiral', async ({ page, quest, shot }) => {
   await page.getByLabel('Speed').selectOption('fast')
   await train.click()
   await expect(done).toBeVisible({ timeout: 40_000 })
+  // The network is centred again after the charts took some of its room.
+  const [box, middle] = await Promise.all(['.canvas', '.react-flow__node[data-id="dense-2"]'].map((s) => page.locator(s).boundingBox()))
+  expect(Math.abs(box!.y + box!.height / 2 - (middle!.y + middle!.height / 2))).toBeLessThan(40)
   await shot('d10-spiral-done')
   await page.getByRole('link', { name: 'Back to the questbook' }).click()
   await expect(page.getByText('11 of 15 main quests done')).toBeVisible()

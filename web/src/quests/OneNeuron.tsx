@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Brand } from '../site/Frame'
 import { num, signed, tone } from '../format'
 import { Legend, Picture } from '../viz/Picture'
 import { Bench, KNOBS, stepped, type Knobs, type Reading } from './bench'
@@ -26,7 +27,7 @@ export function OneNeuron({ play, card, bar, report, passed }: Props) {
 
   return (
     <>
-      <div className="quest-bar">{bar}</div>
+      <header className="toolbar"><Brand />{bar}</header>
       <div className="bench">
         <div className="panel bench-main">
           <div className="bench-plane">
@@ -36,7 +37,7 @@ export function OneNeuron({ play, card, bar, report, passed }: Props) {
             <p className="bench-score">
               {play.mode === 'aim'
                 ? <><b>{Math.round(reading.accuracy * 1000) / 10}%</b> right</>
-                : <>Loss <b>{num(reading.loss, 3)}</b> <span className="dim">· {Math.round(reading.accuracy * 1000) / 10}% right</span></>}
+                : <>Loss <b>{num(reading.loss, 3)}</b> <span className="dim">and {Math.round(reading.accuracy * 1000) / 10}% right</span></>}
             </p>
           </div>
           <div className="bench-work">

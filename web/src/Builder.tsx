@@ -10,7 +10,7 @@ export function Builder({ hidden, suggested, onChange, onReset }: {
 }) {
   const change = (i: number, patch: Partial<Hidden>) => onChange(hidden.map((l, k) => (k === i ? { ...l, ...patch } : l)))
   return (
-    <section className="panel builder" aria-label="Build the network">
+    <section className="builder" aria-label="Build the network">
       <h2>Hidden layers</h2>
       {hidden.length === 0 && <span className="dim">None: the inputs go straight to the guess.</span>}
       {hidden.map((l, i) => (
