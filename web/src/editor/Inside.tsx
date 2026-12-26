@@ -228,7 +228,7 @@ function Spikes({ values, size }: { values: number[]; size: number }) {
       <BarRow values={values} />
       <span className="dim small">
         {size} values, largest {num(Math.max(...values.map(Math.abs)), 4)}
-        {size > values.length && `. Each bar is the largest of about ${Math.round(size / values.length)} neighbours`}
+        {size > values.length && `. Each bar is the largest of up to ${Math.ceil(size / values.length)} neighbours`}
       </span>
     </div>
   )

@@ -76,6 +76,8 @@ test('digits fit on a wire too', async ({ page }) => {
   await expect.poll(() => moving(page, '.wire-pulse')).toBeGreaterThan(0)
   await page.locator('.react-flow__edge[data-id="data.x>dense-1.x"] .react-flow__edge-interaction').click({ force: true })
   await expect(page.getByRole('region', { name: 'On this wire' })).toContainText('the data has nothing to learn')
+  await page.locator('.react-flow__edge[data-id="dense-1.y>activation-2.x"] .react-flow__edge-interaction').click({ force: true })
+  await expect(page.getByRole('region', { name: 'On this wire' })).toContainText('largest of up to 2 neighbours')
   await shot(page, 'live-7-digits')
 })
 
