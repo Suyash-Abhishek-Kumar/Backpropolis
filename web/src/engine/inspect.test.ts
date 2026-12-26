@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { STARTERS } from '../editor/starters'
-import { changeSettings } from '../graph/edit'
+import { changeSettings, wireId } from '../graph/edit'
 import { fromFile, toFile } from '../graph/file'
 import { validate } from '../graph/validate'
-import { inspect, readProbes, Trainer } from './trainer'
+import { inspect, readProbes, readWires, Trainer } from './trainer'
 
 const byHand = () => STARTERS.find((s) => s.id === 'xor-by-hand')!.graph()
 const moons = () => STARTERS.find((s) => s.id === 'moons')!.graph()
@@ -90,5 +90,32 @@ describe('inspecting', () => {
     t.inspecting = 'dense-3'
     expect(t.status(false, true).peek!.block).toBe('dense-3')
     expect(t.status(true, false).peek).toBeNull()
+  })
+})
+
+describe('What the wires carry', () => {
+  it('matches the numbers inside the blocks, going forward and back', () => {
+    const t = new Trainer(moons())
+    t.run(5, Infinity)
+    const wires = readWires(t.session)
+    expect(Object.keys(wires).length).toBe(t.session.graph.wires.length)
+    for (const w of t.session.graph.wires.filter((w) => w.from.pin === 'y')) {
+      const { forward, back } = wires[wireId(w)]
+      const peek = inspect(t.session, w.from.block)!
+      expect(forward).toEqual({ kind: 'values', ...peek.output! })
+      expect(back).toEqual(peek.blame)
+    }
+    const at = (from: string) => wires[wireId(t.session.graph.wires.find((w) => `${w.from.block}.${w.from.pin}` === from)!)]
+    expect(at('data.x').back).toBeNull()
+    expect(at('data.target')).toEqual({ forward: { kind: 'target', value: t.session.detail.batch.y[0] }, back: null })
+    expect(at('loss.loss')).toEqual({ forward: { kind: 'loss', value: t.session.detail.loss }, back: null })
+  })
+
+  it('sends no gradient to a probe, and a zero one through a step', () => {
+    const t = new Trainer(byHand())
+    const wires = readWires(t.session)
+    expect(wires['activation-2.y>probe-1.x'].forward).toEqual(readProbes(t.session)['probe-1'])
+    expect(wires['activation-2.y>probe-1.x'].back).toBeNull()
+    expect(wires['activation-2.y>dense-3.x'].back).toEqual([0, 0].map(() => expect.closeTo(0, 12)))
   })
 })

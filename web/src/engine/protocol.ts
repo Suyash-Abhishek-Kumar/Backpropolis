@@ -51,6 +51,8 @@ export type Status = {
   view: View | null
   /** What each Probe block sees. Null when not refreshed in this message. */
   probes: Record<string, Reading> | null
+  /** What each wire carries, by wire id. Null when not refreshed in this message. */
+  wires: Record<string, WireReading> | null
   /** Every Dense layer from first to last. Null when not refreshed in this message. */
   layers: LayerGradient[] | null
   /** See `neuronsAwake`. Null when not refreshed, or when the network is too large to check each time. */
@@ -73,6 +75,17 @@ export type Reading =
   | { kind: 'values'; values: number[]; size: number }
   | { kind: 'target'; value: number }
   | { kind: 'loss'; value: number }
+
+/**
+ * A wire during this step, for the first example of the batch. A long list is
+ * squeezed to `WIRE_VALUES` numbers with `strongest`; `size` gives the full length.
+ */
+export type WireReading = {
+  forward: Reading
+  /** How the batch loss changes with each value. Null where no gradient travels. */
+  back: number[] | null
+}
+export const WIRE_VALUES = 48
 
 /**
  * One block during this step, for the first example of the batch. Lists longer

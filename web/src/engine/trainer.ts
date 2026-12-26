@@ -2,7 +2,12 @@
 import { DATASETS } from '../graph/blocks'
 import type { BlockOf, Graph, Task } from '../graph/types'
 import type { Mnist } from './datasets'
-import type { Histogram, Info, LayerGradient, Peek, Picture, Reading, Speed, Status, TestResult, View } from './protocol'
+import { strongest } from '../format'
+import { wireId } from '../graph/edit'
+import {
+  WIRE_VALUES, type Histogram, type Info, type LayerGradient, type Peek, type Picture, type Reading, type Speed, type Status, type TestResult,
+  type View, type WireReading,
+} from './protocol'
 import { Session, type LiveSettings } from './session'
 
 const GRID = 48
@@ -76,6 +81,7 @@ export class Trainer {
       measurements: s.measurements.slice(from),
       view: withView ? this.view() : null,
       probes: withView ? this.probes() : null,
+      wires: withView ? readWires(this.session) : null,
       layers: withView ? layerGradients(this.session) : null,
       awake: withView ? neuronsAwake(this.session) : null,
       peek: withView && this.inspecting ? this.peek(this.inspecting) : null,
@@ -274,6 +280,38 @@ export function readProbes(session: Session): Record<string, Reading> {
       const values = detail.outputs.get(wire.from.block)
       if (values) out[probe.id] = { kind: 'values', ...firstRow(values, values.length / detail.batch.count) }
     }
+  }
+  return out
+}
+
+/** What every wire carries, for the first example of this step, and the gradient coming back along it. */
+export function readWires(session: Session): Record<string, WireReading> {
+  const { graph, detail } = session
+  const count = detail.batch.count
+  const firstOf = (all: Float64Array) => strongest(all.subarray(0, all.length / count), WIRE_VALUES)
+  // The one path that training follows: from the loss back to the first block after the data.
+  const path = new Set<string>()
+  for (let wire = graph.wires.find((w) => w.to.pin === 'prediction'); wire; ) {
+    path.add(wireId(wire))
+    const before: string = wire.from.block
+    wire = graph.wires.find((w) => w.to.block === before && w.to.pin === 'x')
+  }
+  const out: Record<string, WireReading> = {}
+  for (const wire of graph.wires) {
+    const from = graph.blocks.find((b) => b.id === wire.from.block)
+    let forward: Reading
+    let back: number[] | null = null
+    if (from?.type === 'loss') forward = { kind: 'loss', value: detail.loss }
+    else if (wire.from.pin === 'target') forward = { kind: 'target', value: detail.batch.y[0] }
+    else {
+      const values = detail.outputs.get(wire.from.block)
+      if (!values) continue
+      forward = { kind: 'values', values: firstOf(values), size: values.length / count }
+      // Nothing in the data can learn, so the gradient has no use for its wires.
+      const blame = detail.blame.get(wire.from.block)
+      if (blame && from?.type !== 'dataset' && path.has(wireId(wire))) back = firstOf(blame)
+    }
+    out[wireId(wire)] = { forward, back }
   }
   return out
 }

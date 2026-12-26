@@ -40,7 +40,8 @@ Backpropolis is a visual tool for building neural networks from blocks, inspired
 - Training runs in the background, so even a 50,000-parameter network on MNIST digits leaves the page smooth.
 - Rewind to any earlier step. Change the learning rate mid-training and carry on from there.
 - Click any block to look inside it during the current step: each neuron's inputs, weights and sum, the gradients, and what an activation passes back. Big layers show the spread of their weights and gradients instead.
-- Probe blocks show what's on a wire, live, right on the canvas.
+- Wires come alive while you train: each one shows the values it carries, white dots run right with the values, and pink dots run back left with the gradients. A wire with no gradient gets no pink dot. Click a wire to see its numbers.
+- Probe blocks keep one wire's values in view, in a bigger chart on the canvas.
 - Type in a Dense block's starting weights by hand, and use a Step activation, to try the classic pen-and-paper XOR.
 - The **Code** page shows the same network as a PyTorch script, to copy or download.
 - Undo and redo. Your work is kept in the browser, and you can save it to a file and open it again.
@@ -108,7 +109,7 @@ To keep Node.js inside the project folder instead of installing it system-wide, 
 - [x] XOR prototype
 - [x] Training engine for any network built from the first eight blocks
 - [x] Drag-and-drop editor, with training in the background
-- [ ] Live view of any wire or block (started: probes and looking inside blocks)
+- [x] Live view of any wire or block
 - [x] Questbook: a map of 15 main quests, with tutorials and broken networks to fix
 - [x] PyTorch code export
 - [x] A page for everything, each with its own address
