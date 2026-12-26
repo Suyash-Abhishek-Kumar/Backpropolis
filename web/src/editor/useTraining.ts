@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { trainingKey } from '../graph/edit'
 import type { BlockOf, Graph } from '../graph/types'
-import type { FromWorker, Info, LayerGradient, Peek, Reading, Speed, Status, TestResult, ToWorker, View } from '../engine/protocol'
+import type { FromWorker, Info, LayerGradient, Peek, Reading, Speed, Status, TestResult, ToWorker, View, WireReading } from '../engine/protocol'
 import type { Measurement } from '../engine/session'
 
 export type Training = {
@@ -14,6 +14,7 @@ export type Training = {
   measurements: readonly Measurement[]
   view: View | null
   probes: Record<string, Reading>
+  wires: Record<string, WireReading>
   layers: readonly LayerGradient[]
   /** How often each neuron of the first Activation block reacts. */
   awake: readonly number[]
@@ -41,7 +42,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
   const loaded = useRef<{ full: string; live: string } | null>(null)
   const measurements = useRef<Measurement[]>([])
   const [state, setState] = useState<Omit<Training, 'play' | 'pause' | 'step' | 'goTo' | 'test' | 'inspect' | 'measurements' | 'stale'>>({
-    phase: 'waiting', message: null, info: null, status: null, view: null, probes: {}, layers: [], awake: [], peek: null, tested: null,
+    phase: 'waiting', message: null, info: null, status: null, view: null, probes: {}, wires: {}, layers: [], awake: [], peek: null, tested: null,
   })
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const send = (message: ToWorker) => worker.current?.postMessage(message)
@@ -65,6 +66,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
           status: m.status,
           view: m.status.view ?? s.view,
           probes: m.status.probes ?? s.probes,
+          wires: m.status.wires ?? s.wires,
           layers: m.status.layers ?? s.layers,
           awake: m.status.awake ?? s.awake,
           peek: m.status.peek ?? s.peek,
@@ -99,7 +101,7 @@ export function useTraining(graph: Graph, valid: boolean): Training {
       }
       run.current++
       measurements.current = []
-      setState({ phase: 'loading', message: 'Building the network…', info: null, status: null, view: null, probes: {}, layers: [], awake: [], peek: null, tested: null })
+      setState({ phase: 'loading', message: 'Building the network…', info: null, status: null, view: null, probes: {}, wires: {}, layers: [], awake: [], peek: null, tested: null })
       send({ type: 'load', run: run.current, graph, mnistUrl: new URL(`${import.meta.env.BASE_URL}data/mnist-6000.bin`, location.origin).href })
     }, 200)
     return () => clearTimeout(timer)

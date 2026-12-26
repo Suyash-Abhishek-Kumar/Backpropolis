@@ -11,3 +11,14 @@ export function signed(v: number, digits = 2): string {
   return s.startsWith('−') ? s : `+${s}`
 }
 export const tone = (v: number) => (v < 0 ? 'neg' : 'pos')
+
+/** At most `count` numbers: neighbours are grouped, and each group is shown by its largest value, up or down. */
+export function strongest(values: ArrayLike<number>, count: number): number[] {
+  if (values.length <= count) return Array.from(values)
+  return Array.from({ length: count }, (_, g) => {
+    const end = Math.floor(((g + 1) * values.length) / count)
+    let top = values[Math.floor((g * values.length) / count)]
+    for (let i = Math.floor((g * values.length) / count); i < end; i++) if (Math.abs(values[i]) > Math.abs(top)) top = values[i]
+    return top
+  })
+}

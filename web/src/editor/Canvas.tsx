@@ -12,6 +12,7 @@ import type { Picture as PictureData, Reading } from '../engine/protocol'
 import { FAMILY, parametersOf, shapeLabel, summary, title } from './describe'
 import { Bars } from './Inside'
 import { Picture } from '../viz/Picture'
+import { useIsLive, WireLive, WirePulses } from './LiveWires'
 import { dataSeenBy } from './preview'
 import { useEditor } from './store'
 
@@ -71,13 +72,17 @@ function BlockView({ data, selected }: NodeProps<BlockNode>) {
 function WireView({ id, data, selected, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }: EdgeProps<WireEdge>) {
   const [path, x, y] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
   const bad = !!data?.problem
+  const live = useIsLive() && !bad
+  // On a level wire, live labels hang below, so the dots can be seen going by.
+  const below = live && Math.abs(targetY - sourceY) < 50
   return (
     <>
       <BaseEdge id={id} path={path} className={`wire-line ${bad ? 'bad' : ''} ${selected ? 'selected' : ''}`} interactionWidth={16} />
+      {!bad && <WirePulses id={id} path={path} />}
       <EdgeLabelRenderer>
         <div className={`wire-label ${bad ? 'bad' : ''} ${selected ? 'selected' : ''}`} title={data?.problem ?? undefined}
-          style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}>
-          {bad && '✕ '}{data?.label}
+          style={{ transform: `translate(-50%, ${below ? '9px' : '-50%'}) translate(${x}px, ${y}px)` }}>
+          {bad ? `✕ ${data.label}` : <WireLive id={id} label={data?.label ?? ''} />}
         </div>
       </EdgeLabelRenderer>
     </>

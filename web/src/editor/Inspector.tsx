@@ -1,29 +1,31 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BLOCKS, DATASETS } from '../graph/blocks'
 import { changeSettings, removeBlocks, removeWires, wireId } from '../graph/edit'
-import type { Peek } from '../engine/protocol'
+import type { Peek, WireReading } from '../engine/protocol'
 import type { Block, BlockOf, BlockType, DatasetName, Graph, ManualWeights } from '../graph/types'
 import { pinKey, type Problem, type Validation } from '../graph/validate'
 import { ACTIVATIONS, LOSSES, OPTIMIZERS, parametersOf, shapeLabel, title } from './describe'
-import { Inside } from './Inside'
+import { Inside, OnWire } from './Inside'
 import { useEditor } from './store'
 
 const DATASET_TITLES = Object.fromEntries(Object.entries(DATASETS).map(([k, d]) => [k, d.title])) as Record<DatasetName, string>
 
 type InspectorProps = {
   graph: Graph; validation: Validation; peek: Peek | null
+  /** What each wire carries now, by wire id. */
+  wires: Record<string, WireReading>
   /** Kinds of block a quest won't let the student change. */
   locked?: readonly BlockType[]
 }
 
-export function Inspector({ graph, validation, peek, locked = [] }: InspectorProps) {
+export function Inspector({ graph, validation, peek, wires, locked = [] }: InspectorProps) {
   const { selection } = useEditor()
   const block = selection?.kind === 'block' ? graph.blocks.find((b) => b.id === selection.id) : undefined
   const wire = selection?.kind === 'wire' ? graph.wires.find((w) => wireId(w) === selection.id) : undefined
   return (
     <aside className="inspector-panel" aria-label="Inspector">
       {block ? <BlockSettings key={block.id} block={block} graph={graph} validation={validation} peek={peek} locked={locked.includes(block.type)} />
-        : wire ? <WireDetails graph={graph} validation={validation} id={wireId(wire)} />
+        : wire ? <WireDetails graph={graph} validation={validation} id={wireId(wire)} reading={wires[wireId(wire)]} />
           : <NetworkDetails graph={graph} validation={validation} />}
     </aside>
   )
@@ -198,7 +200,7 @@ function Cell({ value, label, onChange }: { value: number; label: string; onChan
   )
 }
 
-function WireDetails({ graph, validation, id }: { graph: Graph; validation: Validation; id: string }) {
+function WireDetails({ graph, validation, id, reading }: { graph: Graph; validation: Validation; id: string; reading?: WireReading }) {
   const { apply, select } = useEditor()
   const wire = graph.wires.find((w) => wireId(w) === id)!
   const name = (block: string) => {
@@ -211,6 +213,7 @@ function WireDetails({ graph, validation, id }: { graph: Graph; validation: Vali
       <p>{name(wire.from.block)} "{wire.from.pin}" → {name(wire.to.block)} "{wire.to.pin}"</p>
       <p className="small">Carries {shapeLabel(validation.shapes.get(pinKey(wire.from.block, wire.from.pin)))} for each example in the batch.</p>
       <ProblemList problems={validation.problems.filter((p) => p.wire && wireId(p.wire) === id)} />
+      {validation.ok && reading && <OnWire reading={reading} fromData={graph.blocks.some((b) => b.id === wire.from.block && b.type === 'dataset')} />}
       <button className="danger" onClick={() => { apply(removeWires(graph, [wire])); select(null) }}>Delete wire</button>
     </>
   )

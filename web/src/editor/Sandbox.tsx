@@ -8,6 +8,7 @@ import { CodeView } from './CodeView'
 import { Inspector, ProblemList } from './Inspector'
 import { FinalTest } from './FinalTest'
 import { LayerGradients } from './LayerGradients'
+import { LiveWires, useLiveWires } from './LiveWires'
 import { NeuronsAwake } from './NeuronsAwake'
 import { Palette } from './Palette'
 import { Brand } from '../site/Frame'
@@ -18,7 +19,7 @@ import './editor.css'
 import { hasResults, Results, TrainControls } from './TrainPanel'
 import { useTraining } from './useTraining'
 
-const NO_PROBES = {}
+const NONE = {}
 
 export type View = 'build' | 'train' | 'code'
 const VIEWS: { id: View; title: string }[] = [
@@ -76,6 +77,7 @@ function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
   const training = useTraining(graph, validation.ok)
   const flow = useReactFlow()
   const showTraining = quest ? quest.training : view === 'train'
+  const live = useLiveWires(graph, validation.order, training, showTraining)
   const code = view === 'code'
   const palette = quest ? quest.allowedBlocks.length > 0 : view === 'build'
   // Quests keep the charts away until there is something to see.
@@ -147,7 +149,7 @@ function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
   }, [apply, redo, select, undo])
 
   const layout = ['sandbox', palette ? 'has-palette' : '', view === 'train' ? 'wide-side' : ''].join(' ')
-  const inspector = <Inspector graph={graph} validation={validation} peek={training.peek} locked={locked} />
+  const inspector = <Inspector graph={graph} validation={validation} peek={training.peek} wires={training.stale ? NONE : training.wires} locked={locked} />
   return (
     <div className={layout}>
       <header className="toolbar">
@@ -172,7 +174,9 @@ function Editor({ quest, view }: { quest?: QuestMode; view?: View }) {
       {palette && <Palette allowed={quest?.allowedBlocks} />}
       {/* The canvas stays in place behind the code, so its zoom and position are kept. */}
       {code && <CodeView graph={graph} validation={validation} />}
-      <Canvas hidden={code} graph={graph} validation={validation} probes={training.stale ? NO_PROBES : training.probes} />
+      <LiveWires value={live}>
+        <Canvas hidden={code} graph={graph} validation={validation} probes={training.stale ? NONE : training.probes} />
+      </LiveWires>
       <div className="side">
         {/* Once taken, the test result goes on top, where it can be seen. */}
         {quest?.finalTest && training.tested && <FinalTest training={training} />}

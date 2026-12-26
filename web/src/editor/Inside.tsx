@@ -1,6 +1,6 @@
 // Opening a block up: the numbers inside it during the current step.
 import { useState } from 'react'
-import type { Histogram, Peek, Reading } from '../engine/protocol'
+import type { Histogram, Peek, Reading, WireReading } from '../engine/protocol'
 import { num, signed } from '../format'
 import type { Block } from '../graph/types'
 
@@ -190,6 +190,63 @@ function Spread({ title, h }: { title: string; h: Histogram }) {
       </svg>
       <div className="spread-axis dim small"><span>{num(h.low, 3)}</span><span>{num(h.high, 3)}</span></div>
     </figure>
+  )
+}
+
+const LISTED = 12
+
+/** The numbers on a wire during this step. */
+export function OnWire({ reading: { forward, back }, fromData }: { reading: WireReading; /** It starts at the Dataset. */ fromData: boolean }) {
+  return (
+    <section className="inside" aria-label="On this wire">
+      <h3>Right now <span className="dim small">{forward.kind === 'loss' ? 'whole batch' : 'first example of the batch'}</span></h3>
+      {forward.kind !== 'values' ? <Bars reading={forward} />
+        : forward.size <= LISTED ? (
+          <table className="numbers">
+            <thead><tr><th>Value →</th>{back && <th title="How the loss changes with this value">← Gradient</th>}</tr></thead>
+            <tbody>
+              {forward.values.map((v, i) => <tr key={i}><td>{signed(v, 3)}</td>{back && <td>{signed(back[i], 4)}</td>}</tr>)}
+            </tbody>
+          </table>
+        ) : (
+          <>
+            <p className="small">Values →</p>
+            <Spikes values={forward.values} size={forward.size} />
+            {back && <><p className="small">← Gradient</p><Spikes values={back} size={forward.size} /></>}
+          </>
+        )}
+      {forward.kind === 'values' && (back
+        ? back.every((g) => g === 0) && <p className="warn-text small">For this example, no gradient comes back along this wire.</p>
+        : <p className="dim small">{fromData ? 'The gradient stops at the first layer, because the data has nothing to learn.' : "This wire doesn't lead to the loss, so no gradient comes back along it."}</p>)}
+    </section>
+  )
+}
+
+function Spikes({ values, size }: { values: number[]; size: number }) {
+  return (
+    <div className="bars">
+      <BarRow values={values} />
+      <span className="dim small">
+        {size} values, largest {num(Math.max(...values.map(Math.abs)), 4)}
+        {size > values.length && `. Each bar is the largest of about ${Math.round(size / values.length)} neighbours`}
+      </span>
+    </div>
+  )
+}
+
+/** Bars up for positive values, down for negative ones. */
+export function BarRow({ values }: { values: readonly number[] }) {
+  const real = values.map((v) => (Number.isFinite(v) ? v : 0))
+  const top = Math.max(1e-9, ...real.map(Math.abs))
+  const width = values.length * 6
+  return (
+    <svg viewBox={`0 0 ${width} 40`} preserveAspectRatio="none" aria-hidden="true">
+      <line x1={0} x2={width} y1={20} y2={20} stroke="#343a44" strokeWidth={0.5} />
+      {real.map((v, i) => (
+        <rect key={i} x={i * 6 + 0.5} width={5} y={v < 0 ? 20 : 20 - (v / top) * 20} height={Math.max(0.5, (Math.abs(v) / top) * 20)} fill={tone(v)}
+          opacity={0.45 + 0.55 * (Math.abs(v) / top)} />
+      ))}
+    </svg>
   )
 }
 
